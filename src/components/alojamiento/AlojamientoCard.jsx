@@ -1,124 +1,162 @@
-import React, { useState } from 'react'
+import React, { useState } from "react";
+//import { useNavigate } from 'react-router-dom'
 
 const AlojamientoCard = ({ alojamiento, isOwner = false }) => {
-  const [isLiked, setIsLiked] = useState(false)
-  const [showContact, setShowContact] = useState(false)
+  //const navigate = useNavigate()
+  const [isLiked, setIsLiked] = useState(false);
+  const [showContact, setShowContact] = useState(false);
 
   const handleLike = () => {
-    setIsLiked(!isLiked)
-    // Aquí iría la lógica para guardar el like
-  }
+    setIsLiked(!isLiked);
+  };
 
   const handleContact = () => {
-    setShowContact(true)
-  }
+    setShowContact(true);
+  };
 
   return (
-    <div className="alojamiento-card">
-      {/* Header con imagen y badges */}
-      <div className="card-header">
-        <img 
-          src={alojamiento.imagen || '/default-housing.jpg'} 
-          alt={alojamiento.titulo}
-          className="card-image"
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
+      {" "}
+      {/* Header con imagen */}
+      <div className="relative h-48 overflow-hidden">
+        <img
+          src={alojamiento.fotos?.[0] || "/default-housing.jpg"}
+          alt={alojamiento.nombre}
+          className="w-full h-full object-cover"
         />
-        <div className="card-badges">
-          {isOwner && <span className="badge owner">Tu publicación</span>}
-          <span className="badge type">{alojamiento.tipo}</span>
+
+        {/* Badges */}
+        <div className="absolute top-3 left-3 flex flex-col space-y-2">
+          {isOwner && (
+            <span className="bg-green-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
+              Tu publicación
+            </span>
+          )}
+          <span className="bg-blue-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
+            {alojamiento.tipoAlojamientoPreferido || "Alojamiento"}
+          </span>
           {alojamiento.distancia && (
-            <span className="badge distance">{alojamiento.distancia}km</span>
+            <span className="bg-orange-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
+              {alojamiento.distancia}km
+            </span>
           )}
         </div>
-        
-        {/* Botón de like */}
-        <button 
-          className={`like-btn ${isLiked ? 'liked' : ''}`}
-          onClick={handleLike}
-        >
-          {isLiked ? '❤️' : '🤍'}
-        </button>
-      </div>
 
-      {/* Contenido principal */}
-      <div className="card-content">
-        <div className="card-price">
-          <span className="price">${alojamiento.precio}</span>
-          <span className="period">/mes</span>
+        {/* Like Button */}
+        {!isOwner && (
+          <button
+            className={`absolute top-3 right-3 w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg transition-all duration-300 ${
+              isLiked ? "text-red-500" : "text-gray-400"
+            } hover:scale-110`}
+            onClick={handleLike}
+          >
+            {isLiked ? "❤️" : "🤍"}
+          </button>
+        )}
+      </div>
+      {/* Content */}
+      <div className="p-4">
+        {/* Price */}
+        <div className="flex items-baseline space-x-1 mb-2">
+          <span className="text-2xl font-bold text-gray-800">
+            ${alojamiento.precio}
+          </span>
+          <span className="text-gray-600 text-sm">/mes</span>
         </div>
-        
-        <h3 className="card-title">{alojamiento.titulo}</h3>
-        <p className="card-description">{alojamiento.descripcion}</p>
-        
-        {/* Características */}
-        <div className="card-features">
-          <div className="feature">
-            <span className="feature-icon">🛏️</span>
+
+        {/* Title */}
+        <h3 className="text-lg font-semibold text-gray-800 mb-2 line-clamp-1">
+          {alojamiento.nombre}
+        </h3>
+
+        {/* Description */}
+        <p className="text-gray-600 text-sm mb-4 line-clamp-2">
+          {alojamiento.descripcion}
+        </p>
+
+        {/* Features */}
+        <div className="flex space-x-4 mb-4 pb-4 border-b border-gray-200">
+          <div className="flex items-center space-x-1 text-gray-600 text-sm">
+            <span>🛏️</span>
             <span>{alojamiento.habitaciones} hab.</span>
           </div>
-          <div className="feature">
-            <span className="feature-icon">🚻</span>
-            <span>{alojamiento.banos} baño(s)</span>
-          </div>
-          <div className="feature">
-            <span className="feature-icon">📏</span>
-            <span>{alojamiento.metrosCuadrados}m²</span>
+          <div className="flex items-center space-x-1 text-gray-600 text-sm">
+            <span>⭐</span>
+            <span>{alojamiento.calificacion || "Nuevo"}</span>
           </div>
         </div>
 
-        {/* Ubicación */}
-        <div className="card-location">
-          <span className="location-icon">📍</span>
-          <span>{alojamiento.ubicacion}</span>
+        {/* Location */}
+        <div className="flex items-center space-x-2 mb-4 text-gray-600 text-sm">
+          <span>📍</span>
+          <span className="line-clamp-1">{alojamiento.direccion}</span>
         </div>
 
-        {/* Propietario (solo en explorar) */}
+        {/* Owner Info */}
         {!isOwner && alojamiento.propietario && (
-          <div className="card-owner">
-            <div className="owner-avatar">
+          <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg mb-4">
+            <div className="w-8 h-8 bg-gradient-to-r from-purple-600 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-sm">
               {alojamiento.propietario.nombre?.charAt(0).toUpperCase()}
             </div>
-            <div className="owner-info">
-              <span className="owner-name">{alojamiento.propietario.nombre}</span>
-              <span className="owner-rating">⭐ 4.8</span>
+            <div className="flex flex-col">
+              <span className="text-sm font-semibold text-gray-800">
+                {alojamiento.propietario.nombre}
+              </span>
+              <span className="text-xs text-gray-600">⭐ 4.8</span>
             </div>
           </div>
         )}
       </div>
-
-      {/* Footer con acciones */}
-      <div className="card-footer">
+      {/* Footer */}
+      <div className="px-4 pb-4">
         {isOwner ? (
-          <div className="owner-actions">
-            <button className="btn-secondary">Editar</button>
-            <button className="btn-danger">Eliminar</button>
-            <div className="views">
-              👁️ {alojamiento.vistas || 0} vistas
+          <div className="flex justify-between items-center">
+            <div className="flex space-x-2">
+              <button className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors text-sm">
+                Editar
+              </button>
+              <button className="px-4 py-2 bg-red-100 text-red-600 rounded-lg font-semibold hover:bg-red-200 transition-colors text-sm">
+                Eliminar
+              </button>
+            </div>
+            <div className="text-gray-500 text-sm flex items-center space-x-1">
+              <span>👁️</span>
+              <span>{alojamiento.vistas || 0}</span>
             </div>
           </div>
         ) : (
-          <div className="user-actions">
-            <button 
-              className="btn-primary"
+          <div className="flex space-x-2">
+            <button
+              className="flex-1 bg-gradient-to-r from-purple-600 to-blue-500 text-white py-2 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-600 transition-all duration-300 text-center"
               onClick={handleContact}
             >
               Contactar
             </button>
-            <button className="btn-secondary">
+            <button className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors">
               Guardar
             </button>
           </div>
         )}
       </div>
-
-      {/* Modal de contacto */}
+      {/* Contact Modal */}
       {showContact && (
-        <div className="contact-modal">
-          <div className="modal-content">
-            <h3>Contactar a {alojamiento.propietario?.nombre}</h3>
-            <p>Email: {alojamiento.propietario?.email}</p>
-            <p>Teléfono: {alojamiento.propietario?.telefono}</p>
-            <button 
-              className="btn-primary"
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl p-6 max-w-md w-full">
+            <h3 className="text-xl font-semibold text-gray-800 mb-4">
+              Contactar a {alojamiento.propietario?.nombre}
+            </h3>
+            <div className="space-y-3 mb-6">
+              <p className="text-gray-600">
+                <span className="font-semibold">Email:</span>{" "}
+                {alojamiento.propietario?.email}
+              </p>
+              <p className="text-gray-600">
+                <span className="font-semibold">Teléfono:</span>{" "}
+                {alojamiento.propietario?.telefono}
+              </p>
+            </div>
+            <button
+              className="w-full bg-gradient-to-r from-purple-600 to-blue-500 text-white py-3 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-600 transition-all duration-300"
               onClick={() => setShowContact(false)}
             >
               Cerrar
@@ -127,7 +165,7 @@ const AlojamientoCard = ({ alojamiento, isOwner = false }) => {
         </div>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default AlojamientoCard
+export default AlojamientoCard;

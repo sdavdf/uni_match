@@ -1,5 +1,10 @@
 // AppRouter.jsx
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import AuthLayout from "../components/ui/AuthLayout";
 import LoginForm from "../components/forms/LoginForm";
@@ -15,11 +20,13 @@ export default function AppRouter() {
       <Route
         path="/login"
         element={
-          isAuthenticated ? 
-          <Navigate to="/dashboard" replace /> : 
-          <AuthLayout currentForm="login">
-            <LoginForm />
-          </AuthLayout>
+          isAuthenticated ? (
+            <Navigate to="/dashboard" replace />
+          ) : (
+            <AuthLayout currentForm="login">
+              <LoginForm />
+            </AuthLayout>
+          )
         }
       />
 
@@ -27,11 +34,13 @@ export default function AppRouter() {
       <Route
         path="/register"
         element={
-          isAuthenticated ? 
-          <Navigate to="/dashboard" replace /> : 
-          <AuthLayout currentForm="register">
-            <RegisterForm />
-          </AuthLayout>
+          isAuthenticated ? (
+            <Navigate to="/dashboard" replace />
+          ) : (
+            <AuthLayout currentForm="register">
+              <RegisterForm />
+            </AuthLayout>
+          )
         }
       />
 
@@ -39,11 +48,10 @@ export default function AppRouter() {
       <Route
         path="/dashboard"
         element={
-          isAuthenticated ? 
-          <Dashboard /> : 
-          <Navigate to="/login" replace />
+          isAuthenticated ? <Dashboard /> : <Navigate to="/login" replace />
         }
       />
+
 
       {/* Redirecciones por defecto */}
       <Route path="/" element={<Navigate to="/login" replace />} />

@@ -72,7 +72,7 @@ export const alojamientoApi = createApi({
   })
 })
 
-// ✅ Asegúrate de exportar TODOS los hooks
+//  Asegúrate de exportar TODOS los hooks
 export const {
   useGetAlojamientosQuery,
   useGetAlojamientosFiltradosQuery,

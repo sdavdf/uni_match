@@ -66,7 +66,6 @@ const CreatePublicationModal = ({ onClose }) => {
   const handleSubmit = async (e) => {
     e.preventDefault()
     
-    // Preparar datos para enviar
     const datosEnvio = {
       ...formData,
       precio: parseFloat(formData.precio),
@@ -77,8 +76,6 @@ const CreatePublicationModal = ({ onClose }) => {
       caracteristicas: formData.caracteristicas
     }
 
-    console.log('Datos a enviar:', datosEnvio)
-
     try {
       await createAlojamiento(datosEnvio).unwrap()
       onClose()
@@ -88,44 +85,51 @@ const CreatePublicationModal = ({ onClose }) => {
   }
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-container">
-        <div className="modal-header">
-          <h2>🏠 Publicar Alojamiento</h2>
-          <button className="close-btn" onClick={onClose}>×</button>
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+      <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center p-6 border-b border-gray-200 sticky top-0 bg-white">
+          <h2 className="text-2xl font-bold text-gray-800">🏠 Publicar Alojamiento</h2>
+          <button 
+            className="text-gray-500 hover:text-gray-700 text-2xl font-bold"
+            onClick={onClose}
+          >
+            ×
+          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="publication-form">
-          <div className="form-grid">
+        <form onSubmit={handleSubmit} className="p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             {/* Nombre */}
-            <div className="form-group">
-              <label>Nombre del alojamiento *</label>
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Nombre del alojamiento *</label>
               <input
                 type="text"
                 name="nombre"
                 value={formData.nombre}
                 onChange={handleChange}
                 placeholder="Ej: Departamento céntrico cerca de la universidad"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 required
               />
             </div>
 
             {/* Descripción */}
-            <div className="form-group full-width">
-              <label>Descripción *</label>
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Descripción *</label>
               <textarea
                 name="descripcion"
                 value={formData.descripcion}
                 onChange={handleChange}
                 placeholder="Describe tu alojamiento, servicios incluidos, reglas, etc."
                 rows="4"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-vertical"
                 required
               />
             </div>
 
             {/* Precio */}
-            <div className="form-group">
-              <label>Precio mensual ($) *</label>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Precio mensual ($) *</label>
               <input
                 type="number"
                 step="0.01"
@@ -133,13 +137,14 @@ const CreatePublicationModal = ({ onClose }) => {
                 value={formData.precio}
                 onChange={handleChange}
                 placeholder="100.00"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 required
               />
             </div>
 
             {/* Distancia */}
-            <div className="form-group">
-              <label>Distancia a universidad (km) *</label>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Distancia a universidad (km) *</label>
               <input
                 type="number"
                 step="0.1"
@@ -147,30 +152,33 @@ const CreatePublicationModal = ({ onClose }) => {
                 value={formData.distancia}
                 onChange={handleChange}
                 placeholder="1.5"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 required
               />
             </div>
 
             {/* Habitaciones */}
-            <div className="form-group">
-              <label>Habitaciones *</label>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Habitaciones *</label>
               <input
                 type="number"
                 name="habitaciones"
                 value={formData.habitaciones}
                 onChange={handleChange}
                 placeholder="1"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 required
               />
             </div>
 
             {/* Disponibilidad */}
-            <div className="form-group">
-              <label>Disponibilidad *</label>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Disponibilidad *</label>
               <select
                 name="disponibilidad"
                 value={formData.disponibilidad}
                 onChange={handleChange}
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 required
               >
                 <option value="Disponible">Disponible</option>
@@ -180,8 +188,8 @@ const CreatePublicationModal = ({ onClose }) => {
             </div>
 
             {/* Calificación */}
-            <div className="form-group">
-              <label>Calificación (0-5)</label>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Calificación (0-5)</label>
               <input
                 type="number"
                 step="0.1"
@@ -191,63 +199,66 @@ const CreatePublicationModal = ({ onClose }) => {
                 value={formData.calificacion}
                 onChange={handleChange}
                 placeholder="4.5"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
               />
             </div>
 
             {/* Dirección */}
-            <div className="form-group full-width">
-              <label>Dirección completa *</label>
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Dirección completa *</label>
               <input
                 type="text"
                 name="direccion"
                 value={formData.direccion}
                 onChange={handleChange}
                 placeholder="Ej: Av. Principal #123, Ciudad Universitaria"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 required
               />
             </div>
 
             {/* Longitud */}
-            <div className="form-group">
-              <label>Longitud (coordenada)</label>
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Longitud (coordenada)</label>
               <input
                 type="text"
                 name="longitud"
                 value={formData.longitud}
                 onChange={handleChange}
                 placeholder="-77.028240"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
               />
             </div>
 
             {/* Fotos */}
-            <div className="form-group full-width">
-              <label>Fotos</label>
-              <div className="array-input">
-                <div className="input-with-button">
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Fotos</label>
+              <div className="space-y-3">
+                <div className="flex gap-2">
                   <input
                     type="text"
                     value={nuevaFoto}
                     onChange={(e) => setNuevaFoto(e.target.value)}
                     placeholder="URL de la foto"
-                    className="array-input-field"
+                    className="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   />
                   <button 
                     type="button" 
                     onClick={agregarFoto}
-                    className="btn-add"
+                    className="bg-green-500 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-600 transition-colors"
                   >
                     +
                   </button>
                 </div>
-                <div className="array-items">
+                <div className="flex flex-wrap gap-2">
                   {formData.fotos.map((foto, index) => (
                     foto && (
-                      <div key={index} className="array-item">
-                        <span>{foto}</span>
+                      <div key={index} className="bg-gray-100 px-3 py-2 rounded-lg flex items-center gap-2">
+                        <span className="text-sm text-gray-700">{foto}</span>
                         <button 
                           type="button" 
                           onClick={() => eliminarFoto(index)}
-                          className="btn-remove"
+                          className="text-red-500 hover:text-red-700 font-bold"
                         >
                           ×
                         </button>
@@ -259,33 +270,33 @@ const CreatePublicationModal = ({ onClose }) => {
             </div>
 
             {/* Características */}
-            <div className="form-group full-width">
-              <label>Características</label>
-              <div className="array-input">
-                <div className="input-with-button">
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Características</label>
+              <div className="space-y-3">
+                <div className="flex gap-2">
                   <input
                     type="text"
                     value={nuevaCaracteristica}
                     onChange={(e) => setNuevaCaracteristica(e.target.value)}
                     placeholder="Ej: Wifi, Cocina, Aire acondicionado"
-                    className="array-input-field"
+                    className="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   />
                   <button 
                     type="button" 
                     onClick={agregarCaracteristica}
-                    className="btn-add"
+                    className="bg-green-500 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-600 transition-colors"
                   >
                     +
                   </button>
                 </div>
-                <div className="array-items">
+                <div className="flex flex-wrap gap-2">
                   {formData.caracteristicas.map((caracteristica, index) => (
-                    <div key={index} className="array-item">
-                      <span>{caracteristica}</span>
+                    <div key={index} className="bg-gray-100 px-3 py-2 rounded-lg flex items-center gap-2">
+                      <span className="text-sm text-gray-700">{caracteristica}</span>
                       <button 
                         type="button" 
                         onClick={() => eliminarCaracteristica(index)}
-                        className="btn-remove"
+                        className="text-red-500 hover:text-red-700 font-bold"
                       >
                         ×
                       </button>
@@ -296,11 +307,19 @@ const CreatePublicationModal = ({ onClose }) => {
             </div>
           </div>
 
-          <div className="form-actions">
-            <button type="button" className="btn-secondary" onClick={onClose}>
+          <div className="flex gap-4 justify-end pt-6 border-t border-gray-200">
+            <button 
+              type="button" 
+              className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
+              onClick={onClose}
+            >
               Cancelar
             </button>
-            <button type="submit" className="btn-primary" disabled={isLoading}>
+            <button 
+              type="submit" 
+              className="px-6 py-3 bg-gradient-to-r from-purple-600 to-blue-500 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-blue-600 transition-all duration-300 disabled:opacity-50"
+              disabled={isLoading}
+            >
               {isLoading ? 'Publicando...' : 'Publicar Alojamiento'}
             </button>
           </div>
