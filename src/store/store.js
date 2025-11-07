@@ -6,6 +6,7 @@ import { alojamientoApi } from "./alojamiento/alojamientoApi";
 import { preferenciasApi } from "./preferencia/preferenciasApi";
 import { interesesApi } from "./interes/interesesApi";
 import { usuariosApi } from "./usuario/usuariosApi";
+import { solicitudesApi } from "./solicitud/solicitudesApi";
 
 export const store = configureStore({
   reducer: {
@@ -15,6 +16,7 @@ export const store = configureStore({
     [preferenciasApi.reducerPath]: preferenciasApi.reducer,
     [interesesApi.reducerPath]: interesesApi.reducer,
     [usuariosApi.reducerPath]: usuariosApi.reducer,
+    [solicitudesApi.reducerPath]: solicitudesApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware()
@@ -22,5 +24,6 @@ export const store = configureStore({
       .concat(alojamientoApi.middleware)
       .concat(preferenciasApi.middleware)
       .concat(interesesApi.middleware)
-      .concat(usuariosApi.middleware),
+      .concat(usuariosApi.middleware)
+      .concat(solicitudesApi.middleware),
 });

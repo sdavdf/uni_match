@@ -1,61 +1,71 @@
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
+import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 
 const baseQuery = fetchBaseQuery({
   baseUrl: 'http://localhost:8084/api/',
   prepareHeaders: (headers) => {
-    const token = localStorage.getItem('token')
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`)
-    }
-    return headers
-  }
-})
+    const token = localStorage.getItem('token');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    return headers;
+  },
+});
+
+// 🔍 CREA UN BASE QUERY CON LOGGING
+const baseQueryWithLogging = async (args, api, extraOptions) => {
+  console.log('🔍 [Preferencias API] Request:', {
+    url: args.url,
+    method: args.method,
+    body: args.body
+  });
+  
+  const result = await baseQuery(args, api, extraOptions);
+  
+  console.log('🔍 [Preferencias API] Response:', {
+    status: result.meta?.response?.status,
+    data: result.data,
+    error: result.error
+  });
+  
+  return result;
+};
 
 export const preferenciasApi = createApi({
   reducerPath: 'preferenciasApi',
-  baseQuery,
+  baseQuery: baseQueryWithLogging, // ✅ Usa el base query con logging
   tagTypes: ['Preferencias'],
   endpoints: (builder) => ({
-    // Obtener preferencias
     getPreferencias: builder.query({
       query: () => 'preferencias/mi-perfil',
-      providesTags: ['Preferencias']
+      providesTags: ['Preferencias'],
     }),
-
-    // Crear preferencias
     createPreferencias: builder.mutation({
       query: (preferenciasData) => ({
         url: 'preferencias/mi-perfil',
         method: 'POST',
-        body: preferenciasData
+        body: preferenciasData,
       }),
-      invalidatesTags: ['Preferencias']
+      invalidatesTags: ['Preferencias'],
     }),
-
-    // Actualizar preferencias
     updatePreferencias: builder.mutation({
       query: (preferenciasData) => ({
         url: 'preferencias/mi-perfil',
         method: 'PUT',
-        body: preferenciasData
+        body: preferenciasData,
       }),
-      invalidatesTags: ['Preferencias']
+      invalidatesTags: ['Preferencias'],
     }),
-
-    // Eliminar preferencias
     deletePreferencias: builder.mutation({
       query: () => ({
         url: 'preferencias/mi-perfil',
-        method: 'DELETE'
+        method: 'DELETE',
       }),
-      invalidatesTags: ['Preferencias']
-    })
-  })
-})
+      invalidatesTags: ['Preferencias'],
+    }),
+  }),
+});
 
 export const {
   useGetPreferenciasQuery,
   useCreatePreferenciasMutation,
   useUpdatePreferenciasMutation,
-  useDeletePreferenciasMutation
-} = preferenciasApi
+  useDeletePreferenciasMutation,
+} = preferenciasApi;

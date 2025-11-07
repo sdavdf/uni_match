@@ -1,22 +1,17 @@
-// AppRouter.jsx
-import {
-  BrowserRouter as Router,
-  Routes,
-  Route,
-  Navigate,
-} from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import AuthLayout from "../components/ui/AuthLayout";
 import LoginForm from "../components/forms/LoginForm";
 import RegisterForm from "../components/forms/RegisterForm";
 import Dashboard from "../pages/DashboardPage";
+import OnboardingPage from "../pages/OnboardingPage";
+import RequireOnboarding from "../guards/RequireOnboarding";
 
 export default function AppRouter() {
   const { isAuthenticated } = useAuth();
 
   return (
     <Routes>
-      {/* Ruta Login */}
       <Route
         path="/login"
         element={
@@ -30,7 +25,6 @@ export default function AppRouter() {
         }
       />
 
-      {/* Ruta Register */}
       <Route
         path="/register"
         element={
@@ -44,16 +38,34 @@ export default function AppRouter() {
         }
       />
 
-      {/* Ruta Dashboard */}
+      {/* ONBOARDING: visible solo si NO ha completado */}
       <Route
-        path="/dashboard"
+        path="/onboarding"
         element={
-          isAuthenticated ? <Dashboard /> : <Navigate to="/login" replace />
+          isAuthenticated ? (
+            <RequireOnboarding inverse>
+              <OnboardingPage />
+            </RequireOnboarding>
+          ) : (
+            <Navigate to="/login" replace />
+          )
         }
       />
 
+      {/* DASHBOARD protegido + requiere onboarding completo */}
+      <Route
+        path="/dashboard"
+        element={
+          isAuthenticated ? (
+            <RequireOnboarding>
+              <Dashboard />
+            </RequireOnboarding>
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
 
-      {/* Redirecciones por defecto */}
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

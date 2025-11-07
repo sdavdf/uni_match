@@ -1,22 +1,43 @@
+// src/components/alojamiento/AlojamientoCard.jsx
 import React, { useState } from "react";
-//import { useNavigate } from 'react-router-dom'
+import { useCrearSolicitudMutation } from "../../store/solicitud/solicitudesApi";
 
 const AlojamientoCard = ({ alojamiento, isOwner = false }) => {
-  //const navigate = useNavigate()
   const [isLiked, setIsLiked] = useState(false);
   const [showContact, setShowContact] = useState(false);
 
-  const handleLike = () => {
-    setIsLiked(!isLiked);
-  };
+  const [showSolicitar, setShowSolicitar] = useState(false);
+  const [mensaje, setMensaje] = useState(
+    "Hola, me interesa tu alojamiento. ¿Está disponible?"
+  );
+  const [oferta, setOferta] = useState("");
 
-  const handleContact = () => {
-    setShowContact(true);
+  const [crearSolicitud, { isLoading: sending }] = useCrearSolicitudMutation();
+
+  const handleLike = () => setIsLiked((v) => !v);
+  const handleContact = () => setShowContact(true);
+
+  const handleSolicitar = async () => {
+    try {
+      await crearSolicitud({
+        alojamientoId: alojamiento.id,
+        mensaje,
+        ofertaPrecio: oferta ? Number(oferta) : null,
+      }).unwrap();
+      alert("Solicitud enviada ✅");
+      setShowSolicitar(false);
+    } catch (e) {
+      console.error(e);
+      alert(
+        e?.data?.message ||
+          e?.data?.error ||
+          "No se pudo enviar la solicitud."
+      );
+    }
   };
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
-      {" "}
       {/* Header con imagen */}
       <div className="relative h-48 overflow-hidden">
         <img
@@ -49,11 +70,13 @@ const AlojamientoCard = ({ alojamiento, isOwner = false }) => {
               isLiked ? "text-red-500" : "text-gray-400"
             } hover:scale-110`}
             onClick={handleLike}
+            title="Me gusta"
           >
             {isLiked ? "❤️" : "🤍"}
           </button>
         )}
       </div>
+
       {/* Content */}
       <div className="p-4">
         {/* Price */}
@@ -107,6 +130,7 @@ const AlojamientoCard = ({ alojamiento, isOwner = false }) => {
           </div>
         )}
       </div>
+
       {/* Footer */}
       <div className="px-4 pb-4">
         {isOwner ? (
@@ -128,16 +152,20 @@ const AlojamientoCard = ({ alojamiento, isOwner = false }) => {
           <div className="flex space-x-2">
             <button
               className="flex-1 bg-gradient-to-r from-purple-600 to-blue-500 text-white py-2 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-600 transition-all duration-300 text-center"
+              onClick={() => setShowSolicitar(true)}
+            >
+              Solicitar
+            </button>
+            <button
+              className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
               onClick={handleContact}
             >
-              Contactar
-            </button>
-            <button className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors">
-              Guardar
+              Contacto
             </button>
           </div>
         )}
       </div>
+
       {/* Contact Modal */}
       {showContact && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -161,6 +189,62 @@ const AlojamientoCard = ({ alojamiento, isOwner = false }) => {
             >
               Cerrar
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Solicitar Modal */}
+      {showSolicitar && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl p-6 max-w-md w-full">
+            <h3 className="text-xl font-semibold text-gray-800 mb-4">
+              Solicitar alojamiento
+            </h3>
+
+            <div className="space-y-4 mb-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Mensaje
+                </label>
+                <textarea
+                  rows={3}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  value={mensaje}
+                  onChange={(e) => setMensaje(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Oferta (opcional)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  placeholder="Ej. 200.00"
+                  value={oferta}
+                  onChange={(e) => setOferta(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowSolicitar(false)}
+                className="flex-1 px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleSolicitar}
+                disabled={sending}
+                className="flex-1 px-4 py-2 rounded-lg bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-70"
+              >
+                {sending ? 'Enviando…' : 'Enviar solicitud'}
+              </button>
+            </div>
           </div>
         </div>
       )}
