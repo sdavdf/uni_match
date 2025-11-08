@@ -1,4 +1,3 @@
-// src/store/usuario/usuariosApi.js
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 
 const rawBaseQuery = fetchBaseQuery({
@@ -10,9 +9,9 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
-// (opcional) logging
-const baseQuery = async (args, api, extra) => {
-  const res = await rawBaseQuery(args, api, extra);
+// (opcional) logger simple
+const baseQuery = async (args, api, extraOptions) => {
+  const res = await rawBaseQuery(args, api, extraOptions);
   return res;
 };
 
@@ -21,10 +20,12 @@ export const usuariosApi = createApi({
   baseQuery,
   tagTypes: ['Usuario', 'Seguidores'],
   endpoints: (builder) => ({
+    // MI PERFIL
     getMiPerfil: builder.query({
       query: () => 'usuarios/mi-perfil',
       providesTags: ['Usuario'],
     }),
+
     updateMiPerfil: builder.mutation({
       query: (perfilData) => ({
         url: 'usuarios/mi-perfil',
@@ -33,6 +34,7 @@ export const usuariosApi = createApi({
       }),
       invalidatesTags: ['Usuario'],
     }),
+
     setPerfilCompletado: builder.mutation({
       query: (completado) => ({
         url: 'usuarios/mi-perfil/perfil-completado',
@@ -42,32 +44,41 @@ export const usuariosApi = createApi({
       invalidatesTags: ['Usuario'],
     }),
 
-    // 🔥 NUEVO: recomendados (autenticado)
+    // PERFIL PÚBLICO POR ID (👈 ESTE ES EL QUE NECESITAS)
+    getPerfilUsuario: builder.query({
+      query: (usuarioId) => `usuarios/${usuarioId}/perfil`,
+      providesTags: ['Usuario'],
+    }),
+
+    // BÚSQUEDA / RECOMENDADOS (si los usas)
+    buscarUsuarios: builder.query({
+      query: (nombre) => `usuarios/buscar?nombre=${encodeURIComponent(nombre)}`,
+      providesTags: ['Usuario'],
+    }),
     getRecomendados: builder.query({
       query: () => 'usuarios/recomendados',
       providesTags: ['Usuario'],
     }),
 
-    getPerfilUsuario: builder.query({
-      query: (usuarioId) => `usuarios/${usuarioId}/perfil`,
-      providesTags: ['Usuario'],
-    }),
-    buscarUsuarios: builder.query({
-      query: (nombre) => `usuarios/buscar?nombre=${encodeURIComponent(nombre)}`,
-      providesTags: ['Usuario'],
-    }),
+    // ESTADÍSTICAS
     getMisEstadisticas: builder.query({
       query: () => 'usuarios/mi-perfil/estadisticas',
       providesTags: ['Usuario'],
     }),
 
-    // Social
+    // SOCIAL (seguir / dejar de seguir)
     seguirUsuario: builder.mutation({
-      query: (usuarioId) => ({ url: `usuarios/${usuarioId}/seguir`, method: 'POST' }),
+      query: (usuarioId) => ({
+        url: `usuarios/${usuarioId}/seguir`,
+        method: 'POST',
+      }),
       invalidatesTags: ['Seguidores', 'Usuario'],
     }),
     dejarSeguirUsuario: builder.mutation({
-      query: (usuarioId) => ({ url: `usuarios/${usuarioId}/seguir`, method: 'DELETE' }),
+      query: (usuarioId) => ({
+        url: `usuarios/${usuarioId}/seguir`,
+        method: 'DELETE',
+      }),
       invalidatesTags: ['Seguidores', 'Usuario'],
     }),
     verificarSigoUsuario: builder.query({
@@ -89,10 +100,14 @@ export const {
   useGetMiPerfilQuery,
   useUpdateMiPerfilMutation,
   useSetPerfilCompletadoMutation,
-  useGetRecomendadosQuery,        // 👈 export nuevo
+
+  // 👇 asegúrate de exportar este
   useGetPerfilUsuarioQuery,
+
   useBuscarUsuariosQuery,
+  useGetRecomendadosQuery,
   useGetMisEstadisticasQuery,
+
   useSeguirUsuarioMutation,
   useDejarSeguirUsuarioMutation,
   useVerificarSigoUsuarioQuery,
