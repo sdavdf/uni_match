@@ -1,6 +1,5 @@
 // src/pages/DashboardPage.jsx
 import React, { useState, useEffect, useMemo } from "react";
-import { useDispatch } from "react-redux";
 import { useAuth } from "../hooks/useAuth";
 
 import {
@@ -12,7 +11,8 @@ import {
   useGetMiPerfilQuery,
   useGetMisEstadisticasQuery,
   useBuscarUsuariosQuery,
-  useGetRecomendadosQuery,
+  useGetSeguidoresQuery,
+  useGetSiguiendoQuery,
 } from "../store/usuario/usuariosApi";
 
 import {
@@ -20,8 +20,13 @@ import {
   useGetEnviadasQuery,
   useResponderSolicitudMutation,
   useCancelarSolicitudMutation,
-  solicitudesApi,
 } from "../store/solicitud/solicitudesApi";
+
+// FastAPI (recomm)
+import { useGetRecomendadosQuery } from "../store/recomm/recommApi";
+
+// Favoritos (sección en perfil)
+import { useGetMisFavoritosQuery } from "../store/favorito/favoritosApi";
 
 import SearchFilters from "../components/alojamiento/SearchFilters";
 import AlojamientoCard from "../components/alojamiento/AlojamientoCard";
@@ -31,36 +36,27 @@ import InteresesModal from "../components/modals/InteresesModal";
 import OnboardingModal from "../components/onboarding/OnboardingModal";
 import UserProfileCard from "../components/social/UserProfileCard";
 import UserProfileModal from "../components/social/UserProfileModal";
-import SolicitudModal from "../components/solicitudes/SolicitudModal";
+import RecommendationsGrid from "../components/social/RecommendationsGrid";
 
 const ESTADOS = ["TODOS", "PENDIENTE", "ACEPTADA", "RECHAZADA", "CANCELADA"];
 
 const pillForEstado = (estado) => {
   switch (estado) {
-    case "PENDIENTE": return "bg-yellow-100 text-yellow-800";
-    case "ACEPTADA":  return "bg-green-100 text-green-800";
-    case "RECHAZADA": return "bg-red-100 text-red-700";
-    case "CANCELADA": return "bg-gray-200 text-gray-700";
-    default:          return "bg-gray-100 text-gray-700";
+    case "PENDIENTE":
+      return "bg-amber-100 text-amber-800";
+    case "ACEPTADA":
+      return "bg-green-100 text-green-800";
+    case "RECHAZADA":
+      return "bg-red-100 text-red-700";
+    case "CANCELADA":
+      return "bg-gray-200 text-gray-700";
+    default:
+      return "bg-gray-100 text-gray-700";
   }
 };
 
 const Dashboard = () => {
-  const dispatch = useDispatch();
   const { user, logout } = useAuth();
-
-  // ===== UI State =====
-  const [activeTab, setActiveTab] = useState("marketplace");
-  const [soliSubTab, setSoliSubTab] = useState("recibidas"); // 'recibidas' | 'enviadas'
-  const [estadoFilterRec, setEstadoFilterRec] = useState("TODOS");
-  const [estadoFilterEnv, setEstadoFilterEnv] = useState("TODOS");
-
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showPreferenciasModal, setShowPreferenciasModal] = useState(false);
-  const [showInteresesModal, setShowInteresesModal] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [searchTerm, setSearchTerm] = useState("");
 
   const [filters, setFilters] = useState({
     precioMin: "",
@@ -69,39 +65,64 @@ const Dashboard = () => {
     orden: "precio-asc",
   });
 
-  // Modal crear solicitud
-  const [solicitudOpen, setSolicitudOpen] = useState(false);
-  const [alojamientoTargetId, setAlojamientoTargetId] = useState(null);
+  const [activeTab, setActiveTab] = useState("marketplace");
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showPreferenciasModal, setShowPreferenciasModal] = useState(false);
+  const [showInteresesModal, setShowInteresesModal] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
 
-  // Onboarding (si no usas guard)
+  // Sub-pestañas y filtro para solicitudes
+  const [solicitudesTab, setSolicitudesTab] = useState("recibidas"); // 'recibidas' | 'enviadas'
+  const [estadoFiltro, setEstadoFiltro] = useState("TODOS");
+
+  // Onboarding
   useEffect(() => {
     const onboardingCompleted = localStorage.getItem("onboardingCompleted");
     if (!onboardingCompleted) setShowOnboarding(true);
   }, []);
 
-  // ===== Queries =====
+  // Perfil + estadísticas
   const { data: miPerfil } = useGetMiPerfilQuery();
   const { data: estadisticas } = useGetMisEstadisticasQuery();
 
+  // Seguidores / Siguiendo (del usuario logueado)
+  const myId = miPerfil?.id;
+  const { data: seguidores } = useGetSeguidoresQuery(myId, { skip: !myId });
+  const { data: siguiendo } = useGetSiguiendoQuery(myId, { skip: !myId });
+
+  // Búsqueda por nombre (Spring)
   const {
-    data: alojamientos,
-    isLoading: alLoading,
-    error: alError,
-  } = useGetAlojamientosQuery(filters);
-
-  const { data: misPublicaciones } = useGetMisPublicacionesQuery();
-
-  // Compañeros
-  const { data: usuariosBuscados } = useBuscarUsuariosQuery(searchTerm, {
+    data: usuariosBuscados,
+    isLoading: buscLoading,
+    isFetching: buscFetching,
+  } = useBuscarUsuariosQuery(searchTerm, {
     skip: !searchTerm?.trim(),
   });
-  const { data: recomendados, isLoading: recLoading } = useGetRecomendadosQuery();
 
-  // Solicitudes
+  // FastAPI: recomendaciones por similitud
+  const userIdForReco = miPerfil?.id ?? user?.id;
+  const {
+    data: recomendados = [],
+    isLoading: recLoading,
+    isFetching: recFetching,
+    error: recError,
+    refetch: refetchReco,
+  } = useGetRecomendadosQuery(
+    { userId: userIdForReco, topN: 12 },
+    { skip: !userIdForReco }
+  );
+
+  // Marketplace
+  const { data: alojamientos, isLoading, error } = useGetAlojamientosQuery(filters);
+  const { data: misPublicaciones } = useGetMisPublicacionesQuery();
+
+  // Solicitudes (recibidas / enviadas)
   const {
     data: recibidas,
     refetch: refetchRecibidas,
-    isFetching: recFetching,
+    isFetching: fetchingRecibidas,
   } = useGetRecibidasQuery(undefined, {
     refetchOnFocus: true,
     refetchOnMountOrArgChange: true,
@@ -110,18 +131,12 @@ const Dashboard = () => {
   const {
     data: enviadas,
     refetch: refetchEnviadas,
-    isFetching: envFetching,
+    isFetching: fetchingEnviadas,
   } = useGetEnviadasQuery(undefined, {
     refetchOnFocus: true,
     refetchOnMountOrArgChange: true,
   });
 
-  const [responderSolicitud, { isLoading: respondLoading }] =
-    useResponderSolicitudMutation();
-  const [cancelarSolicitud, { isLoading: cancelLoading }] =
-    useCancelarSolicitudMutation();
-
-  // Refrescar al entrar a la pestaña solicitudes
   useEffect(() => {
     if (activeTab === "solicitudes") {
       refetchRecibidas();
@@ -129,92 +144,170 @@ const Dashboard = () => {
     }
   }, [activeTab, refetchRecibidas, refetchEnviadas]);
 
-  // ===== Handlers =====
-  const openSolicitud = (alojamientoId) => {
-    setAlojamientoTargetId(alojamientoId);
-    setSolicitudOpen(true);
-  };
-  const closeSolicitud = () => {
-    setSolicitudOpen(false);
-    setAlojamientoTargetId(null);
-  };
+  // Mutations de solicitudes (firma correcta)
+  const [responderSolicitud, { isLoading: respLoading }] =
+    useResponderSolicitudMutation();
+  const [cancelarSolicitud, { isLoading: cancelLoading }] =
+    useCancelarSolicitudMutation();
 
-  const handleSolicitudCreated = async () => {
-    setActiveTab("solicitudes");
-    setSoliSubTab("enviadas"); // al crear, muestro "Enviadas"
-    dispatch(solicitudesApi.util.invalidateTags(["Solicitudes"]));
-    await Promise.all([refetchRecibidas(), refetchEnviadas()]);
-  };
-
+  // Click en perfil de usuario recomendado/buscado
   const handleUserClick = (usuario) => setSelectedUser(usuario);
 
-  // Recibidas: aceptar / rechazar
-  const onAccept = async (solicitudId) => {
+  // Contador de recibidas para badge
+  const solicitudesCount = recibidas?.length ?? 0;
+
+  // Filtrado de listas por estado
+  const filtrarPorEstado = (items) => {
+    if (!Array.isArray(items)) return [];
+    if (estadoFiltro === "TODOS") return items;
+    return items.filter((s) => s?.estado === estadoFiltro);
+  };
+
+  const listaRecibidas = useMemo(
+    () => filtrarPorEstado(recibidas),
+    [recibidas, estadoFiltro]
+  );
+  const listaEnviadas = useMemo(
+    () => filtrarPorEstado(enviadas),
+    [enviadas, estadoFiltro]
+  );
+
+  // ---- Handlers solicitudes (como tu versión que funcionaba) ----
+  const handleAceptar = async (solicitudId) => {
     try {
       await responderSolicitud({
         solicitudId,
         estado: "ACEPTADA",
         motivo: "Aceptada por el propietario",
       }).unwrap();
-      await refetchRecibidas();
+      await Promise.all([refetchRecibidas(), refetchEnviadas()]);
     } catch (e) {
-      console.error(e);
+      console.error("Aceptar error:", e);
       alert("No se pudo aceptar la solicitud.");
     }
   };
 
-  const onReject = async (solicitudId) => {
-    const motivo = window.prompt(
-      "Motivo del rechazo (opcional):",
-      "No disponible en esas fechas"
-    );
+  const handleRechazar = async (solicitudId) => {
+    const motivo =
+      window.prompt("Motivo del rechazo (opcional):", "No disponible en esas fechas") ||
+      "Rechazada por el propietario";
     try {
       await responderSolicitud({
         solicitudId,
         estado: "RECHAZADA",
-        motivo: motivo || "Rechazada por el propietario",
+        motivo,
       }).unwrap();
-      await refetchRecibidas();
+      await Promise.all([refetchRecibidas(), refetchEnviadas()]);
     } catch (e) {
-      console.error(e);
+      console.error("Rechazar error:", e);
       alert("No se pudo rechazar la solicitud.");
     }
   };
 
-  // Enviadas: cancelar si está PENDIENTE
-  const onCancel = async (solicitudId) => {
-    if (!window.confirm("¿Cancelar esta solicitud?")) return;
+  const handleCancelar = async (solicitudId) => {
+    if (!window.confirm("¿Cancelar tu solicitud?")) return;
     try {
-      await cancelarSolicitud(solicitudId).unwrap();
-      await refetchEnviadas();
+      await cancelarSolicitud(solicitudId).unwrap(); // <- firma correcta
+      await Promise.all([refetchRecibidas(), refetchEnviadas()]);
     } catch (e) {
-      console.error(e);
+      console.error("Cancelar error:", e);
       alert("No se pudo cancelar la solicitud.");
     }
   };
 
-  // ===== Filtering (client-side) =====
-  const filtradasRecibidas = useMemo(() => {
-    if (!recibidas) return [];
-    if (estadoFilterRec === "TODOS") return recibidas;
-    return recibidas.filter((s) => s.estado === estadoFilterRec);
-  }, [recibidas, estadoFilterRec]);
+  // Card para solicitudes
+  const SolicitudItem = ({ s, tipo }) => {
+    return (
+      <li className="p-4 rounded-xl border border-gray-200">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="font-semibold text-gray-800">Solicitud #{s.id}</div>
+              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${pillForEstado(s?.estado)}`}>
+                {s?.estado || "—"}
+              </span>
+            </div>
 
-  const filtradasEnviadas = useMemo(() => {
-    if (!enviadas) return [];
-    if (estadoFilterEnv === "TODOS") return enviadas;
-    return enviadas.filter((s) => s.estado === estadoFilterEnv);
-  }, [enviadas, estadoFilterEnv]);
+            {s?.fechaSolicitud && (
+              <div className="text-sm text-gray-600">
+                Fecha: {new Date(s.fechaSolicitud).toLocaleString()}
+              </div>
+            )}
+            {s?.fechaRespuesta && (
+              <div className="text-sm text-gray-600">
+                Respuesta: {new Date(s.fechaRespuesta).toLocaleString()}
+              </div>
+            )}
 
-  const solicitudesCount = recibidas?.length ?? 0;
+            {s?.alojamiento?.titulo || s?.alojamiento?.nombre || s?.alojamientoId ? (
+              <div className="text-sm text-gray-600">
+                Alojamiento: {s.alojamiento?.titulo || s.alojamiento?.nombre || s.alojamientoId}
+              </div>
+            ) : null}
+
+            <div className="text-sm text-gray-700 mt-1">Mensaje: {s?.mensaje}</div>
+
+            {s?.ofertaPrecio != null && (
+              <div className="text-sm text-gray-700">Oferta: ${s.ofertaPrecio}</div>
+            )}
+
+            {s?.motivoRechazo && s?.estado === "RECHAZADA" && (
+              <div className="text-sm text-red-600 mt-1">Motivo: {s.motivoRechazo}</div>
+            )}
+          </div>
+
+          {/* Acciones */}
+          <div className="flex flex-col gap-2 min-w-[180px]">
+            {tipo === "recibidas" && s?.estado === "PENDIENTE" && (
+              <>
+                <button
+                  onClick={() => handleAceptar(s.id)}
+                  disabled={respLoading}
+                  className="px-3 py-2 rounded-lg font-semibold text-white bg-green-600 hover:bg-green-700 disabled:opacity-50"
+                >
+                  Aceptar
+                </button>
+                <button
+                  onClick={() => handleRechazar(s.id)}
+                  disabled={respLoading}
+                  className="px-3 py-2 rounded-lg font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"
+                >
+                  Rechazar
+                </button>
+              </>
+            )}
+
+            {tipo === "enviadas" && s?.estado === "PENDIENTE" && (
+              <button
+                onClick={() => handleCancelar(s.id)}
+                disabled={cancelLoading}
+                className="px-3 py-2 rounded-lg font-semibold text-red-600 bg-red-100 hover:bg-red-200 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+            )}
+          </div>
+        </div>
+      </li>
+    );
+  };
+
+  // --------- Sección de Favoritos (Perfil) ----------
+  const {
+    data: favData,
+    isLoading: favLoading,
+    error: favError,
+    refetch: refetchFav,
+  } = useGetMisFavoritosQuery(undefined, { skip: activeTab !== "perfil" });
+
+  const favoritos = Array.isArray(favData) ? favData : favData?.alojamientos || [];
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* ===== Header ===== */}
+      {/* Header */}
       <header className="bg-white shadow-sm sticky top-0 z-40 border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            {/* Logo & Tabs */}
             <div className="flex items-center space-x-3">
               <h1 className="text-2xl font-bold text-purple-600">UniStay</h1>
 
@@ -226,15 +319,21 @@ const Dashboard = () => {
                   { key: "perfil", label: "👤 Mi Perfil" },
                 ].map((tab) => {
                   const isActive = activeTab === tab.key;
+                  const base = `px-4 py-2 rounded-lg font-semibold transition-all duration-200 ${
+                    isActive
+                      ? "bg-purple-100 text-purple-700"
+                      : "text-gray-700 hover:bg-gray-100"
+                  }`;
+
                   return (
                     <button
                       key={tab.key}
-                      className={`px-4 py-2 rounded-lg font-semibold transition-all duration-200 ${
-                        isActive
-                          ? "bg-purple-100 text-purple-700"
-                          : "text-gray-700 hover:bg-gray-100"
-                      }`}
-                      onClick={() => setActiveTab(tab.key)}
+                      className={base}
+                      onClick={() => {
+                        setActiveTab(tab.key);
+                        if (tab.key === "compañeros" && userIdForReco) refetchReco();
+                        if (tab.key === "perfil") refetchFav();
+                      }}
                     >
                       <span className="inline-flex items-center gap-2">
                         {tab.label}
@@ -250,7 +349,7 @@ const Dashboard = () => {
               </nav>
             </div>
 
-            {/* Search + User */}
+            {/* Search y usuario */}
             <div className="flex items-center space-x-4">
               {activeTab === "compañeros" && (
                 <div className="relative">
@@ -266,7 +365,7 @@ const Dashboard = () => {
               )}
 
               <button
-                className="bg-gradient-to-r from-purple-600 to-blue-500 text-white px-4 py-2 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-600 transition-all duration-300 text-sm"
+                className="bg-gradient-to-r from-purple-600 to-blue-500 text-white px-4 py-2 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-600 transition-all duración-300 text-sm"
                 onClick={() => setShowCreateModal(true)}
               >
                 + Publicar
@@ -296,7 +395,11 @@ const Dashboard = () => {
                     ? "bg-purple-100 text-purple-700"
                     : "text-gray-700 hover:bg-gray-100"
                 }`}
-                onClick={() => setActiveTab(k)}
+                onClick={() => {
+                  setActiveTab(k);
+                  if (k === "compañeros" && userIdForReco) refetchReco();
+                  if (k === "perfil") refetchFav();
+                }}
               >
                 {k === "marketplace"
                   ? "🏠 Marketplace"
@@ -311,13 +414,12 @@ const Dashboard = () => {
         </div>
       </header>
 
-      {/* ===== Main ===== */}
+      {/* Main */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          {/* ===== Sidebar ===== */}
+          {/* Sidebar */}
           <aside className="lg:col-span-1">
             <div className="sticky top-24 space-y-6">
-              {/* Quick Info */}
               <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
                 <div className="flex items-center space-x-3 mb-4">
                   <div className="w-12 h-12 bg-gradient-to-r from-purple-600 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-lg">
@@ -327,7 +429,9 @@ const Dashboard = () => {
                     <h3 className="font-semibold text-gray-800">
                       {miPerfil?.nombre || user?.nombre}
                     </h3>
-                    <p className="text-gray-600 text-sm">{miPerfil?.carrera || "Estudiante"}</p>
+                    <p className="text-gray-600 text-sm">
+                      {miPerfil?.carrera || "Estudiante"}
+                    </p>
                   </div>
                 </div>
                 <div className="space-y-2 text-sm">
@@ -339,28 +443,31 @@ const Dashboard = () => {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Siguiendo</span>
-                    <span className="font-semibold">{estadisticas?.siguiendo ?? "0"}</span>
+                    <span className="font-semibold">
+                      {estadisticas?.siguiendo ?? "0"}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Publicaciones</span>
-                    <span className="font-semibold">{misPublicaciones?.length ?? "0"}</span>
+                    <span className="font-semibold">
+                      {misPublicaciones?.length ?? "0"}
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {/* Quick Actions */}
               <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
                 <h3 className="text-lg font-semibold text-gray-800 mb-4">Acciones Rápidas</h3>
                 <div className="space-y-3">
                   <button
-                    className="w-full bg-white border-2 border-gray-300 text-gray-700 px-4 py-3 rounded-xl font-semibold hover:border-purple-500 hover:text-purple-600 transition-all duration-300 text-left flex items-center space-x-2"
+                    className="w-full bg-white border-2 border-gray-300 text-gray-700 px-4 py-3 rounded-xl font-semibold hover:border-purple-500 hover:text-purple-600 transition-all duración-300 text-left flex items-center space-x-2"
                     onClick={() => setShowPreferenciasModal(true)}
                   >
                     <span>⚙️</span>
                     <span>Preferencias</span>
                   </button>
                   <button
-                    className="w-full bg-white border-2 border-gray-300 text-gray-700 px-4 py-3 rounded-xl font-semibold hover:border-purple-500 hover:text-purple-600 transition-all duration-300 text-left flex items-center space-x-2"
+                    className="w-full bg-white border-2 border-gray-300 text-gray-700 px-4 py-3 rounded-xl font-semibold hover;border-purple-500 hover:text-purple-600 transition-all duración-300 text-left flex items-center space-x-2"
                     onClick={() => setShowInteresesModal(true)}
                   >
                     <span>🎭</span>
@@ -371,9 +478,9 @@ const Dashboard = () => {
             </div>
           </aside>
 
-          {/* ===== Content ===== */}
+          {/* Content */}
           <main className="lg:col-span-3">
-            {/* === Marketplace === */}
+            {/* MARKETPLACE */}
             {activeTab === "marketplace" && (
               <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
                 <div className="flex justify-between items-center mb-6">
@@ -381,274 +488,141 @@ const Dashboard = () => {
                   <SearchFilters filters={filters} onFiltersChange={setFilters} />
                 </div>
 
-                {alLoading ? (
+                {isLoading ? (
                   <div className="text-center py-12">
                     <div className="w-12 h-12 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
                     <p className="text-gray-600">Buscando alojamientos...</p>
                   </div>
-                ) : alError ? (
+                ) : error ? (
                   <div className="text-center py-12">
                     <p className="text-red-600">Error al cargar los alojamientos</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     {alojamientos?.map((alojamiento) => (
-                      <div key={alojamiento.id} className="relative">
-                        <AlojamientoCard alojamiento={alojamiento} isOwner={false} />
-                        <div className="mt-3 flex justify-end">
-                          <button
-                            onClick={() => openSolicitud(alojamiento.id)}
-                            className="px-4 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-purple-600 to-blue-500 hover:brightness-110"
-                          >
-                            Solicitar
-                          </button>
-                        </div>
-                      </div>
+                      <AlojamientoCard key={alojamiento.id} alojamiento={alojamiento} isOwner={false} />
                     ))}
                   </div>
                 )}
               </div>
             )}
 
-            {/* === Compañeros === */}
+            {/* COMPAÑEROS */}
             {activeTab === "compañeros" && (
               <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-2xl font-bold text-gray-800">🤝 Compañeros Compatibles</h2>
-                  <p className="text-gray-600">Personas con intereses similares a los tuyos</p>
+                  <h2 className="text-2xl font-bold text-gray-800">🤝 Compañeros</h2>
+                  <p className="text-gray-600">
+                    Busca por nombre o revisa tus recomendados por compatibilidad
+                  </p>
                 </div>
 
                 {searchTerm?.trim() ? (
-                  <div>
+                  <>
                     <h3 className="text-lg font-semibold text-gray-800 mb-4">
-                      Resultados para "{searchTerm}"
+                      Resultados para “{searchTerm}”
                     </h3>
-                    {usuariosBuscados?.length ? (
+                    {buscLoading || buscFetching ? (
+                      <p className="text-gray-600">Buscando…</p>
+                    ) : usuariosBuscados?.length ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {usuariosBuscados.map((u) => (
-                          <UserProfileCard key={u.id} user={u} onUserClick={handleUserClick} />
+                        {usuariosBuscados.map((usuario) => (
+                          <UserProfileCard
+                            key={usuario.id}
+                            user={usuario}
+                            onUserClick={handleUserClick}
+                          />
                         ))}
                       </div>
                     ) : (
                       <p className="text-gray-600">No se encontraron usuarios.</p>
                     )}
-                  </div>
+                  </>
                 ) : (
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-800 mb-4">Recomendados para ti</h3>
-                    {recLoading ? (
-                      <p className="text-gray-600">Cargando recomendados…</p>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {(recomendados ?? []).map((u) => (
-                          <UserProfileCard key={u.id} user={u} onUserClick={handleUserClick} />
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <>
+                    <h3 className="text-lg font-semibold text-gray-800 mb-4">
+                      Recomendados para ti
+                    </h3>
+                    <RecommendationsGrid
+                      loading={recLoading || recFetching}
+                      error={recError}
+                      data={recomendados}
+                      onUserClick={handleUserClick}
+                    />
+                  </>
                 )}
               </div>
             )}
 
-            {/* === Solicitudes === */}
+            {/* SOLICITUDES */}
             {activeTab === "solicitudes" && (
               <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-                {/* Sub-tabs */}
-                <div className="flex items-center gap-2 mb-4">
-                  {["recibidas", "enviadas"].map((k) => {
-                    const active = soliSubTab === k;
-                    return (
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-2xl font-bold text-gray-800">📨 Solicitudes</h2>
+
+                  <div className="flex gap-2">
+                    {["recibidas", "enviadas"].map((k) => (
                       <button
                         key={k}
-                        onClick={() => setSoliSubTab(k)}
-                        className={`px-4 py-2 rounded-lg font-semibold ${
-                          active
-                            ? "bg-purple-600 text-white"
+                        onClick={() => setSolicitudesTab(k)}
+                        className={`px-3 py-2 rounded-lg text-sm font-semibold ${
+                          solicitudesTab === k
+                            ? "bg-purple-100 text-purple-700"
                             : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                         }`}
                       >
                         {k === "recibidas" ? "Recibidas" : "Enviadas"}
                       </button>
-                    );
-                  })}
-                </div>
-
-                {/* Filtro estado */}
-                <div className="flex items-center justify-between mb-4">
-                  <p className="text-gray-600">
-                    {soliSubTab === "recibidas"
-                      ? "Solicitudes que otros te enviaron"
-                      : "Solicitudes que tú enviaste"}
-                  </p>
-                  <select
-                    className="border rounded-lg px-3 py-2 text-sm"
-                    value={soliSubTab === "recibidas" ? estadoFilterRec : estadoFilterEnv}
-                    onChange={(e) =>
-                      soliSubTab === "recibidas"
-                        ? setEstadoFilterRec(e.target.value)
-                        : setEstadoFilterEnv(e.target.value)
-                    }
-                  >
-                    {ESTADOS.map((e) => (
-                      <option key={e} value={e}>{e}</option>
                     ))}
-                  </select>
+                  </div>
                 </div>
 
-                {/* Recibidas */}
-                {soliSubTab === "recibidas" && (
-                  <>
-                    <div className="flex items-center gap-2 mb-2">
-                      {recFetching && (
-                        <span className="text-xs px-2 py-1 rounded bg-gray-100 text-gray-600">
-                          Actualizando…
-                        </span>
-                      )}
-                      <span className="text-sm text-gray-500">
-                        Total: {filtradasRecibidas.length}
-                      </span>
-                    </div>
+                <div className="flex items-center gap-3 mb-4">
+                  <span className="text-sm text-gray-600">Estado:</span>
+                  <div className="flex flex-wrap gap-2">
+                    {ESTADOS.map((e) => (
+                      <button
+                        key={e}
+                        onClick={() => setEstadoFiltro(e)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+                          estadoFiltro === e
+                            ? "bg-purple-600 text-white"
+                            : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                        }`}
+                      >
+                        {e}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-                    {filtradasRecibidas.length ? (
-                      <ul className="space-y-3">
-                        {filtradasRecibidas.map((s) => (
-                          <li key={s.id} className="p-4 rounded-xl border border-gray-200">
-                            <div className="flex items-start justify-between gap-4">
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <span className="font-semibold text-gray-800">
-                                    Solicitud #{s.id}
-                                  </span>
-                                  <span className={`text-xs px-2 py-1 rounded-full ${pillForEstado(s.estado)}`}>
-                                    {s.estado}
-                                  </span>
-                                </div>
-                                <div className="text-sm text-gray-600">
-                                  Fecha: {new Date(s.fechaSolicitud).toLocaleString()}
-                                </div>
-                                {s.alojamiento?.titulo && (
-                                  <div className="text-sm text-gray-600">
-                                    Alojamiento: {s.alojamiento.titulo}
-                                  </div>
-                                )}
-                                <div className="text-sm text-gray-700 mt-1">Mensaje: {s.mensaje}</div>
-                                {s.ofertaPrecio != null && (
-                                  <div className="text-sm text-gray-700">Oferta: ${s.ofertaPrecio}</div>
-                                )}
-                                {s.motivoRechazo && s.estado === "RECHAZADA" && (
-                                  <div className="text-xs text-red-700 mt-1">
-                                    Motivo: {s.motivoRechazo}
-                                  </div>
-                                )}
-                              </div>
-
-                              <div className="flex flex-col gap-2">
-                                <button
-                                  disabled={respondLoading || s.estado !== "PENDIENTE"}
-                                  onClick={() => onAccept(s.id)}
-                                  className={`px-3 py-2 rounded-lg text-white font-semibold transition ${
-                                    s.estado === "PENDIENTE"
-                                      ? "bg-green-600 hover:bg-green-700"
-                                      : "bg-gray-300 cursor-not-allowed"
-                                  }`}
-                                >
-                                  Aceptar
-                                </button>
-                                <button
-                                  disabled={respondLoading || s.estado !== "PENDIENTE"}
-                                  onClick={() => onReject(s.id)}
-                                  className={`px-3 py-2 rounded-lg text-white font-semibold transition ${
-                                    s.estado === "PENDIENTE"
-                                      ? "bg-red-600 hover:bg-red-700"
-                                      : "bg-gray-300 cursor-not-allowed"
-                                  }`}
-                                >
-                                  Rechazar
-                                </button>
-                              </div>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-gray-600">No tienes solicitudes con ese estado.</p>
-                    )}
-                  </>
-                )}
-
-                {/* Enviadas */}
-                {soliSubTab === "enviadas" && (
-                  <>
-                    <div className="flex items-center gap-2 mb-2">
-                      {envFetching && (
-                        <span className="text-xs px-2 py-1 rounded bg-gray-100 text-gray-600">
-                          Actualizando…
-                        </span>
-                      )}
-                      <span className="text-sm text-gray-500">
-                        Total: {filtradasEnviadas.length}
-                      </span>
-                    </div>
-
-                    {filtradasEnviadas.length ? (
-                      <ul className="space-y-3">
-                        {filtradasEnviadas.map((s) => (
-                          <li key={s.id} className="p-4 rounded-xl border border-gray-200">
-                            <div className="flex items-start justify-between gap-4">
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <span className="font-semibold text-gray-800">
-                                    Solicitud #{s.id}
-                                  </span>
-                                  <span className={`text-xs px-2 py-1 rounded-full ${pillForEstado(s.estado)}`}>
-                                    {s.estado}
-                                  </span>
-                                </div>
-                                <div className="text-sm text-gray-600">
-                                  Fecha: {new Date(s.fechaSolicitud).toLocaleString()}
-                                </div>
-                                {s.alojamiento?.titulo && (
-                                  <div className="text-sm text-gray-600">
-                                    Alojamiento: {s.alojamiento.titulo}
-                                  </div>
-                                )}
-                                <div className="text-sm text-gray-700 mt-1">Mensaje: {s.mensaje}</div>
-                                {s.ofertaPrecio != null && (
-                                  <div className="text-sm text-gray-700">Oferta: ${s.ofertaPrecio}</div>
-                                )}
-                                {s.motivoRechazo && s.estado === "RECHAZADA" && (
-                                  <div className="text-xs text-red-700 mt-1">
-                                    Motivo del rechazo: {s.motivoRechazo}
-                                  </div>
-                                )}
-                              </div>
-
-                              <div className="flex flex-col gap-2">
-                                <button
-                                  disabled={cancelLoading || s.estado !== "PENDIENTE"}
-                                  onClick={() => onCancel(s.id)}
-                                  className={`px-3 py-2 rounded-lg font-semibold transition ${
-                                    s.estado === "PENDIENTE"
-                                      ? "bg-gray-200 text-gray-800 hover:bg-gray-300"
-                                      : "bg-gray-100 text-gray-400 cursor-not-allowed"
-                                  }`}
-                                >
-                                  Cancelar
-                                </button>
-                              </div>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-gray-600">No tienes solicitudes con ese estado.</p>
-                    )}
-                  </>
+                {solicitudesTab === "recibidas" ? (
+                  fetchingRecibidas ? (
+                    <p className="text-gray-600">Cargando recibidas…</p>
+                  ) : listaRecibidas?.length ? (
+                    <ul className="space-y-3">
+                      {listaRecibidas.map((s) => (
+                        <SolicitudItem key={s.id} s={s} tipo="recibidas" />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-gray-600">No tienes solicitudes recibidas.</p>
+                  )
+                ) : fetchingEnviadas ? (
+                  <p className="text-gray-600">Cargando enviadas…</p>
+                ) : listaEnviadas?.length ? (
+                  <ul className="space-y-3">
+                    {listaEnviadas.map((s) => (
+                      <SolicitudItem key={s.id} s={s} tipo="enviadas" />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-gray-600">No has enviado solicitudes.</p>
                 )}
               </div>
             )}
 
-            {/* === Perfil === */}
+            {/* PERFIL */}
             {activeTab === "perfil" && (
               <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
                 <div className="text-center mb-8">
@@ -661,7 +635,7 @@ const Dashboard = () => {
                   <p className="text-gray-600">{miPerfil?.email || user?.email}</p>
                   {miPerfil?.carrera && (
                     <p className="text-purple-600 font-semibold mt-1">
-                      {miPerfil.carrera} • Semestre {miPerfil.semestre}
+                      {miPerfil.carrera} {miPerfil.semestre && `• Semestre ${miPerfil.semestre}`}
                     </p>
                   )}
                 </div>
@@ -672,7 +646,8 @@ const Dashboard = () => {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Preferencias / Intereses */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                   <div className="bg-gray-50 p-6 rounded-xl">
                     <h3 className="font-semibold text-gray-800 mb-4">Mis Preferencias</h3>
                     <div className="space-y-2 text-sm">
@@ -713,13 +688,100 @@ const Dashboard = () => {
                     </div>
                   </div>
                 </div>
+
+                {/* Alojamientos favoritos */}
+                <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 mb-8">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-gray-800">Alojamientos favoritos</h3>
+                    <button
+                      onClick={() => refetchFav()}
+                      className="text-sm text-purple-600 hover:text-purple-700 font-medium"
+                    >
+                      Refrescar
+                    </button>
+                  </div>
+
+                  {favLoading ? (
+                    <p className="text-gray-600">Cargando favoritos…</p>
+                  ) : favError ? (
+                    <p className="text-red-600">No se pudieron cargar tus favoritos.</p>
+                  ) : favoritos.length === 0 ? (
+                    <p className="text-gray-600">Aún no has agregado alojamientos a favoritos.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                      {favoritos.map((a) => (
+                        <AlojamientoCard
+                          key={a.id}
+                          alojamiento={a}
+                          isOwner={false}
+                          onFavoritoChange={() => refetchFav()}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Seguidores / Siguiendo */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="bg-white border border-gray-200 rounded-xl p-5">
+                    <h3 className="font-semibold text-gray-800 mb-4">
+                      Seguidores ({seguidores?.length ?? 0})
+                    </h3>
+                    {seguidores?.length ? (
+                      <ul className="space-y-3">
+                        {seguidores.map((u) => (
+                          <li key={u.id} className="flex items-center justify-between">
+                            <button
+                              onClick={() => setSelectedUser(u)}
+                              className="text-gray-800 font-medium hover:text-purple-700"
+                            >
+                              {u.nombre}
+                            </button>
+                            <span className="text-xs text-gray-500">
+                              {u.carrera ? `${u.carrera}` : ""}
+                              {u.semestre ? ` • Sem ${u.semestre}` : ""}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-gray-600 text-sm">Aún no tienes seguidores.</p>
+                    )}
+                  </div>
+
+                  <div className="bg-white border border-gray-200 rounded-xl p-5">
+                    <h3 className="font-semibold text-gray-800 mb-4">
+                      Siguiendo ({siguiendo?.length ?? 0})
+                    </h3>
+                    {siguiendo?.length ? (
+                      <ul className="space-y-3">
+                        {siguiendo.map((u) => (
+                          <li key={u.id} className="flex items-center justify-between">
+                            <button
+                              onClick={() => setSelectedUser(u)}
+                              className="text-gray-800 font-medium hover:text-purple-700"
+                            >
+                              {u.nombre}
+                            </button>
+                            <span className="text-xs text-gray-500">
+                              {u.carrera ? `${u.carrera}` : ""}
+                              {u.semestre ? ` • Sem ${u.semestre}` : ""}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-gray-600 text-sm">No sigues a nadie todavía.</p>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
           </main>
         </div>
       </div>
 
-      {/* ===== Modales ===== */}
+      {/* Modales globales */}
       {showCreateModal && (
         <CreatePublicationModal onClose={() => setShowCreateModal(false)} />
       )}
@@ -732,13 +794,6 @@ const Dashboard = () => {
       {showOnboarding && <OnboardingModal />}
       {selectedUser && (
         <UserProfileModal user={selectedUser} onClose={() => setSelectedUser(null)} />
-      )}
-      {solicitudOpen && (
-        <SolicitudModal
-          alojamientoId={alojamientoTargetId}
-          onClose={closeSolicitud}
-          onCreated={handleSolicitudCreated}
-        />
       )}
     </div>
   );

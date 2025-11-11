@@ -7,6 +7,8 @@ import { preferenciasApi } from "./preferencia/preferenciasApi";
 import { interesesApi } from "./interes/interesesApi";
 import { usuariosApi } from "./usuario/usuariosApi";
 import { solicitudesApi } from "./solicitud/solicitudesApi";
+import { recommApi } from "./recomm/recommApi";
+import { favoritosApi } from "./favorito/favoritosApi";
 
 export const store = configureStore({
   reducer: {
@@ -17,6 +19,8 @@ export const store = configureStore({
     [interesesApi.reducerPath]: interesesApi.reducer,
     [usuariosApi.reducerPath]: usuariosApi.reducer,
     [solicitudesApi.reducerPath]: solicitudesApi.reducer,
+    [recommApi.reducerPath]: recommApi.reducer,
+    [favoritosApi.reducerPath]: favoritosApi.reducer, 
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware()
@@ -25,5 +29,7 @@ export const store = configureStore({
       .concat(preferenciasApi.middleware)
       .concat(interesesApi.middleware)
       .concat(usuariosApi.middleware)
-      .concat(solicitudesApi.middleware),
+      .concat(solicitudesApi.middleware)
+      .concat(recommApi.middleware)
+      .concat(favoritosApi.middleware), 
 });
