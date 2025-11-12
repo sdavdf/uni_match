@@ -10,75 +10,80 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
-// (opcional) logging
-const baseQuery = async (args, api, extra) => {
-  const res = await rawBaseQuery(args, api, extra);
+const baseQueryWithReauth = async (args, api, extraOptions) => {
+  const res = await rawBaseQuery(args, api, extraOptions);
+  if (res?.error?.status === 401) {
+    // Token inválido/expirado
+    localStorage.removeItem('token');
+    // Redirige suave al login
+    if (typeof window !== 'undefined') {
+      window.location.href = '/login';
+    }
+  }
   return res;
 };
 
 export const solicitudesApi = createApi({
   reducerPath: 'solicitudesApi',
-  baseQuery,
-  tagTypes: ['Solicitudes'],
+  baseQuery: baseQueryWithReauth,
+  tagTypes: ['Solicitud'],
   endpoints: (builder) => ({
-    // Crear solicitud
-    crearSolicitud: builder.mutation({
-      query: (payload) => ({
-        url: 'solicitudes',
-        method: 'POST',
-        body: payload, // { alojamientoId, mensaje, ofertaPrecio }
-      }),
-      invalidatesTags: ['Solicitudes'],
-    }),
-
-    // Listar mis recibidas / enviadas
+    // LISTADOS
     getRecibidas: builder.query({
       query: () => 'solicitudes/recibidas',
-      providesTags: ['Solicitudes'],
+      providesTags: ['Solicitud'],
     }),
     getEnviadas: builder.query({
       query: () => 'solicitudes/enviadas',
-      providesTags: ['Solicitudes'],
+      providesTags: ['Solicitud'],
     }),
 
-    // Filtros por estado
-    getRecibidasPorEstado: builder.query({
-      query: (estado) => `solicitudes/recibidas/estado/${estado}`,
-      providesTags: ['Solicitudes'],
-    }),
-    getEnviadasPorEstado: builder.query({
-      query: (estado) => `solicitudes/enviadas/estado/${estado}`,
-      providesTags: ['Solicitudes'],
+    // Detalles por ID (nuevo endpoint que unifica todo)
+    getSolicitudDetalles: builder.query({
+      query: (id) => `solicitudes/${id}/detalles`,
+      providesTags: (r, e, id) => [{ type: 'Solicitudes', id }],
     }),
 
-    // Responder / Cancelar
+    // CREAR, RESPONDER, CANCELAR
+    crearSolicitud: builder.mutation({
+      query: (body) => ({
+        url: 'solicitudes',
+        method: 'POST',
+        body, // { alojamientoId, mensaje, ofertaPrecio? }
+      }),
+      invalidatesTags: ['Solicitud'],
+    }),
+
     responderSolicitud: builder.mutation({
       query: ({ solicitudId, estado, motivo }) => ({
         url: `solicitudes/${solicitudId}/responder`,
         method: 'PUT',
         body: { estado, motivo },
       }),
-      invalidatesTags: ['Solicitudes'],
+      invalidatesTags: (r, e, { solicitudId }) => [
+        'Solicitud',
+        { type: 'Solicitud', id: solicitudId },
+      ],
     }),
+
     cancelarSolicitud: builder.mutation({
       query: (solicitudId) => ({
         url: `solicitudes/${solicitudId}/cancelar`,
         method: 'PUT',
       }),
-      invalidatesTags: ['Solicitudes'],
+      invalidatesTags: (r, e, id) => [
+        'Solicitud',
+        { type: 'Solicitud', id },
+      ],
     }),
   }),
 });
 
 export const {
-  useCrearSolicitudMutation,
   useGetRecibidasQuery,
   useGetEnviadasQuery,
-  useGetRecibidasPorEstadoQuery,
-  useGetEnviadasPorEstadoQuery,
+  useGetSolicitudDetallesQuery,
+  useCrearSolicitudMutation,
   useResponderSolicitudMutation,
   useCancelarSolicitudMutation,
 } = solicitudesApi;
-
-// Alias opcionales (si en algún sitio usaste nombres en inglés)
-export const useCreateSolicitudMutation = solicitudesApi.useCrearSolicitudMutation;

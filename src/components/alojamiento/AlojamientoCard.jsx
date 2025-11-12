@@ -6,44 +6,37 @@ import {
   useAddFavoritoMutation,
   useRemoveFavoritoMutation,
 } from "../../store/favorito/favoritosApi";
-// import ContactMenu from "../common/ContactMenu"; // si lo usas
+import AlojamientoDetailsModal from "./AlojamientoDetailsModal";
 
 const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => {
-  // ---- Estado UI existente ----
-  const [showContact, setShowContact] = useState(false);
+  // ---- Estado UI ----
+  const [showDetails, setShowDetails] = useState(false);
   const [showSolicitar, setShowSolicitar] = useState(false);
   const [mensaje, setMensaje] = useState("Hola, me interesa tu alojamiento. ¿Está disponible?");
   const [oferta, setOferta] = useState("");
 
   const [crearSolicitud, { isLoading: sending }] = useCrearSolicitudMutation();
 
-  // ---- Favoritos (estado real + optimista) ----
+  // ---- Favoritos ----
   const { data: isFavServer, isFetching: favLoading } = useEsFavoritoQuery(alojamiento.id);
   const [addFavorito] = useAddFavoritoMutation();
   const [removeFavorito] = useRemoveFavoritoMutation();
-
   const [isFav, setIsFav] = useState(false);
 
-  // Sincroniza el estado local con el servidor cuando llega la respuesta
   useEffect(() => {
     if (typeof isFavServer === "boolean") setIsFav(isFavServer);
   }, [isFavServer]);
 
   const toggleFavorito = useCallback(async () => {
-    if (favLoading) return; // evita toques mientras carga
+    if (favLoading) return;
     const next = !isFav;
     setIsFav(next); // optimista
-
     try {
-      if (next) {
-        await addFavorito(alojamiento.id).unwrap();
-      } else {
-        await removeFavorito(alojamiento.id).unwrap();
-      }
+      if (next) await addFavorito(alojamiento.id).unwrap();
+      else await removeFavorito(alojamiento.id).unwrap();
       onFavoritoChange?.(alojamiento.id, next);
     } catch (e) {
-      // revertir si falla
-      setIsFav(!next);
+      setIsFav(!next); // revertir si falla
       console.error("Favorito error:", e);
       alert(e?.data?.message || e?.data?.error || "No se pudo actualizar favoritos.");
     }
@@ -66,26 +59,28 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-300">
       {/* Header con imagen */}
-      <div className="relative h-48 overflow-hidden">
+      <div className="relative h-48 overflow-hidden select-none">
         <img
           src={alojamiento.fotos?.[0] || "/default-housing.jpg"}
           alt={alojamiento.nombre}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover pointer-events-none"
         />
 
         {/* Badges */}
         <div className="absolute top-3 left-3 flex flex-col space-y-2">
           {isOwner && (
-            <span className="bg-green-500 text-white px-3 py-1 rounded-full text-xs font-semibold">Tu publicación</span>
+            <span className="bg-green-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
+              Tu publicación
+            </span>
           )}
           <span className="bg-blue-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
             {alojamiento.tipoAlojamientoPreferido || "Alojamiento"}
           </span>
           {alojamiento.distancia && (
             <span className="bg-orange-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
-              {alojamiento.distancia}km
+              {alojamiento.distancia} km
             </span>
           )}
         </div>
@@ -106,16 +101,20 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
         )}
       </div>
 
-      {/* Content */}
+      {/* Contenido principal */}
       <div className="p-4">
         <div className="flex items-baseline space-x-1 mb-2">
           <span className="text-2xl font-bold text-gray-800">${alojamiento.precio}</span>
           <span className="text-gray-600 text-sm">/mes</span>
         </div>
 
-        <h3 className="text-lg font-semibold text-gray-800 mb-2 line-clamp-1">{alojamiento.nombre}</h3>
+        <h3 className="text-lg font-semibold text-gray-800 mb-2 line-clamp-1">
+          {alojamiento.nombre}
+        </h3>
 
-        <p className="text-gray-600 text-sm mb-4 line-clamp-2">{alojamiento.descripcion}</p>
+        <p className="text-gray-600 text-sm mb-4 line-clamp-2">
+          {alojamiento.descripcion}
+        </p>
 
         <div className="flex space-x-4 mb-4 pb-4 border-b border-gray-200">
           <div className="flex items-center space-x-1 text-gray-600 text-sm">
@@ -139,14 +138,16 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
               {alojamiento.propietario.nombre?.charAt(0)?.toUpperCase()}
             </div>
             <div className="flex flex-col">
-              <span className="text-sm font-semibold text-gray-800">{alojamiento.propietario.nombre}</span>
+              <span className="text-sm font-semibold text-gray-800">
+                {alojamiento.propietario.nombre}
+              </span>
               <span className="text-xs text-gray-600">⭐ 4.8</span>
             </div>
           </div>
         )}
       </div>
 
-      {/* Footer */}
+      {/* Footer con acciones */}
       <div className="px-4 pb-4">
         {isOwner ? (
           <div className="flex justify-between items-center">
@@ -173,7 +174,7 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
             </button>
             <button
               className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
-              onClick={() => setShowContact(true)}
+              onClick={() => setShowDetails(true)} // ← solo aquí se abre el modal
             >
               Contacto
             </button>
@@ -181,32 +182,17 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
         )}
       </div>
 
-      {/* Contact Modal */}
-      {showContact && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 max-w-md w-full">
-            <h3 className="text-xl font-semibold text-gray-800 mb-4">
-              Contactar a {alojamiento.propietario?.nombre}
-            </h3>
-            <div className="space-y-3 mb-6">
-              <p className="text-gray-600">
-                <span className="font-semibold">Email:</span> {alojamiento.propietario?.email}
-              </p>
-              <p className="text-gray-600">
-                <span className="font-semibold">Teléfono:</span> {alojamiento.propietario?.telefono}
-              </p>
-            </div>
-            <button
-              className="w-full bg-gradient-to-r from-purple-600 to-blue-500 text-white py-3 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-600 transition-all duration-300"
-              onClick={() => setShowContact(false)}
-            >
-              Cerrar
-            </button>
-          </div>
-        </div>
+      {/* Modal de detalles del alojamiento */}
+      {showDetails && (
+        <AlojamientoDetailsModal
+          open={showDetails}
+          onClose={() => setShowDetails(false)}
+          alojamiento={alojamiento}
+          alojamientoId={alojamiento.id}
+        />
       )}
 
-      {/* Solicitar Modal */}
+      {/* Modal de solicitud */}
       {showSolicitar && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl p-6 max-w-md w-full">
@@ -224,7 +210,9 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Oferta (opcional)</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Oferta (opcional)
+                </label>
                 <input
                   type="number"
                   min="0"

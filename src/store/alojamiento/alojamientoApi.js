@@ -68,7 +68,12 @@ export const alojamientoApi = createApi({
         body: alojamientoData
       }),
       invalidatesTags: ['Alojamiento']
-    })
+    }),
+
+    getAlojamientoById: builder.query({
+      query: (id) => `alojamientos/${id}`,
+      providesTags: (r, e, id) => [{ type: 'Alojamiento', id }],
+    }),
   })
 })
 
@@ -78,5 +83,6 @@ export const {
   useGetAlojamientosFiltradosQuery,
   useGetAlojamientosOrdenadosQuery,
   useGetMisPublicacionesQuery,
-  useCreateAlojamientoMutation  // ← Esta debe estar incluida
+  useCreateAlojamientoMutation,
+  useGetAlojamientoByIdQuery,
 } = alojamientoApi
