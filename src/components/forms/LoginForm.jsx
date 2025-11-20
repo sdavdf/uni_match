@@ -21,15 +21,59 @@ const LoginForm = () => {
       const response = await login(formData).unwrap();
 
       if (response.usuario && response.token) {
+        // Guardar token
         localStorage.setItem("token", response.token);
-        const perfilCompletado = response.usuario.perfilCompletado === true;
-        const flag = perfilCompletado ? "true" : "false";
-        localStorage.setItem("perfilCompletado", flag);
-        localStorage.setItem("onboardingCompleted", flag);
-        if (perfilCompletado) window.dispatchEvent(new Event("onboarding:completed"));
 
+        const roles = response.usuario.roles || [];
+        const perfilCompletado = response.usuario.perfilCompletado === true;
+
+        console.log("🎯 Roles del usuario después del login:", roles);
+
+        // Persistir estado local
+        localStorage.setItem(
+          "perfilCompletado",
+          perfilCompletado ? "true" : "false"
+        );
+        localStorage.setItem(
+          "onboardingCompleted",
+          perfilCompletado ? "true" : "false"
+        );
+
+        if (perfilCompletado) {
+          window.dispatchEvent(new Event("onboarding:completed"));
+        }
+
+        // Guardar en Redux
         dispatch(setCredentials({ user: response.usuario, token: response.token }));
-        navigate(perfilCompletado ? "/dashboard" : "/onboarding", { replace: true });
+
+        // ============================
+        // 🚀 LÓGICA DE NAVEGACIÓN
+        // ============================
+
+        if (roles.length === 0) {
+          // Usuario recién registrado → elegir rol
+          console.log("➡ Redirigiendo a /modo (sin roles)");
+          return navigate("/modo", { replace: true });
+        }
+
+        if (roles.includes("BUSCADOR") && !perfilCompletado) {
+          console.log("➡ Redirigiendo a /onboarding (BUSCADOR sin perfil)");
+          return navigate("/onboarding", { replace: true });
+        }
+
+        if (roles.includes("BUSCADOR") && perfilCompletado) {
+          console.log("➡ Redirigiendo a /dashboard (BUSCADOR con perfil)");
+          return navigate("/dashboard", { replace: true });
+        }
+
+        if (roles.includes("PROVEEDOR")) {
+          console.log("➡ Redirigiendo a /publicar (PROVEEDOR)");
+          return navigate("/publicar", { replace: true });
+        }
+
+        // Fallback raro: si llega aquí, mándalo a /modo por si acaso
+        console.log("⚠️ Caso no esperado, mandando a /modo");
+        return navigate("/modo", { replace: true });
       }
     } catch (err) {
       console.error("Error en login:", err);
@@ -109,10 +153,16 @@ const LoginForm = () => {
 
               <div className="mt-2 flex items-center justify-between">
                 <label className="inline-flex items-center gap-2 text-sm text-gray-600">
-                  <input type="checkbox" className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500" />
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                  />
                   Recuérdame
                 </label>
-                <button type="button" className="text-sm font-medium text-purple-600 hover:text-purple-700">
+                <button
+                  type="button"
+                  className="text-sm font-medium text-purple-600 hover:text-purple-700"
+                >
                   ¿Olvidaste tu contraseña?
                 </button>
               </div>
@@ -132,7 +182,9 @@ const LoginForm = () => {
               ) : (
                 <>
                   Iniciar Sesión
-                  <span className="transition-transform group-hover:translate-x-0.5">→</span>
+                  <span className="transition-transform group-hover:translate-x-0.5">
+                    →
+                  </span>
                 </>
               )}
             </button>

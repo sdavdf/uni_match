@@ -8,17 +8,29 @@ import {
 } from "../../store/favorito/favoritosApi";
 import AlojamientoDetailsModal from "./AlojamientoDetailsModal";
 
-const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => {
+const AlojamientoCard = ({
+  alojamiento,
+  isOwner = false,
+  onFavoritoChange,
+}) => {
   // ---- Estado UI ----
   const [showDetails, setShowDetails] = useState(false);
   const [showSolicitar, setShowSolicitar] = useState(false);
-  const [mensaje, setMensaje] = useState("Hola, me interesa tu alojamiento. ¿Está disponible?");
+  const [mensaje, setMensaje] = useState(
+    "Hola, me interesa tu alojamiento. ¿Está disponible?"
+  );
   const [oferta, setOferta] = useState("");
 
   const [crearSolicitud, { isLoading: sending }] = useCrearSolicitudMutation();
 
+  const portada = alojamiento.fotos?.[0]
+    ? `http://localhost:8084/api/uploads/${alojamiento.fotos[0]}`
+    : "/default-housing.jpg";
+
   // ---- Favoritos ----
-  const { data: isFavServer, isFetching: favLoading } = useEsFavoritoQuery(alojamiento.id);
+  const { data: isFavServer, isFetching: favLoading } = useEsFavoritoQuery(
+    alojamiento.id
+  );
   const [addFavorito] = useAddFavoritoMutation();
   const [removeFavorito] = useRemoveFavoritoMutation();
   const [isFav, setIsFav] = useState(false);
@@ -38,9 +50,18 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
     } catch (e) {
       setIsFav(!next); // revertir si falla
       console.error("Favorito error:", e);
-      alert(e?.data?.message || e?.data?.error || "No se pudo actualizar favoritos.");
+      alert(
+        e?.data?.message || e?.data?.error || "No se pudo actualizar favoritos."
+      );
     }
-  }, [isFav, favLoading, addFavorito, removeFavorito, alojamiento.id, onFavoritoChange]);
+  }, [
+    isFav,
+    favLoading,
+    addFavorito,
+    removeFavorito,
+    alojamiento.id,
+    onFavoritoChange,
+  ]);
 
   // ---- Solicitudes ----
   const handleSolicitar = async () => {
@@ -54,7 +75,9 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
       setShowSolicitar(false);
     } catch (e) {
       console.error(e);
-      alert(e?.data?.message || e?.data?.error || "No se pudo enviar la solicitud.");
+      alert(
+        e?.data?.message || e?.data?.error || "No se pudo enviar la solicitud."
+      );
     }
   };
 
@@ -63,9 +86,9 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
       {/* Header con imagen */}
       <div className="relative h-48 overflow-hidden select-none">
         <img
-          src={alojamiento.fotos?.[0] || "/default-housing.jpg"}
+          src={portada}
           alt={alojamiento.nombre}
-          className="w-full h-full object-cover pointer-events-none"
+          className="w-full h-full object-cover"
         />
 
         {/* Badges */}
@@ -104,7 +127,9 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
       {/* Contenido principal */}
       <div className="p-4">
         <div className="flex items-baseline space-x-1 mb-2">
-          <span className="text-2xl font-bold text-gray-800">${alojamiento.precio}</span>
+          <span className="text-2xl font-bold text-gray-800">
+            ${alojamiento.precio}
+          </span>
           <span className="text-gray-600 text-sm">/mes</span>
         </div>
 
@@ -196,11 +221,15 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
       {showSolicitar && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl p-6 max-w-md w-full">
-            <h3 className="text-xl font-semibold text-gray-800 mb-4">Solicitar alojamiento</h3>
+            <h3 className="text-xl font-semibold text-gray-800 mb-4">
+              Solicitar alojamiento
+            </h3>
 
             <div className="space-y-4 mb-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Mensaje</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Mensaje
+                </label>
                 <textarea
                   rows={3}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500"

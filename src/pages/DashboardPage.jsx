@@ -8,7 +8,7 @@ import {
 } from "../store/alojamiento/alojamientoApi";
 
 import {
-  useGetMiPerfilQuery,
+  useGetMiPerfilCompletoQuery,
   useGetMisEstadisticasQuery,
   useBuscarUsuariosQuery,
   useGetSeguidoresQuery,
@@ -86,7 +86,20 @@ const Dashboard = () => {
     if (!onboardingCompleted) setShowOnboarding(true);
   }, []);
 
-  const { data: miPerfil } = useGetMiPerfilQuery();
+  // Perfil completo (usuario + preferencia + interes)
+  const { data: perfilCompleto, isLoading: perfilLoading } =
+    useGetMiPerfilCompletoQuery();
+
+  // Atajos
+  const miPerfil = perfilCompleto?.usuario;
+  const preferencias = perfilCompleto?.preferencia;
+  const intereses = perfilCompleto?.interes;
+
+  // URL de foto de perfil (si la guardas como nombre de archivo)
+  const avatarUrl = miPerfil?.fotoPerfil
+    ? `http://localhost:8084/api/uploads/perfiles/${miPerfil.fotoPerfil}`
+    : null;
+
   const { data: estadisticas } = useGetMisEstadisticasQuery();
 
   const myId = miPerfil?.id;
@@ -116,7 +129,11 @@ const Dashboard = () => {
     isLoading,
     error,
   } = useGetAlojamientosQuery(filters);
-  const { data: misPublicaciones } = useGetMisPublicacionesQuery();
+  const {
+    data: misPublicaciones,
+    isLoading: misPublicacionesLoading,
+    error: misPublicacionesError,
+  } = useGetMisPublicacionesQuery();
 
   const {
     data: recibidas,
@@ -199,6 +216,9 @@ const Dashboard = () => {
       alert("No se pudo rechazar la solicitud.");
     }
   };
+
+  // Subpestaña del Marketplace
+  const [activeSubTab, setActiveSubTab] = useState("explorar");
 
   const handleCancelar = async (solicitudId) => {
     if (!window.confirm("¿Cancelar tu solicitud?")) return;
@@ -436,64 +456,126 @@ const Dashboard = () => {
           {/* Sidebar */}
           <aside className="lg:col-span-1">
             <div className="sticky top-24 space-y-6">
-              <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className="w-12 h-12 bg-gradient-to-r from-purple-600 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-lg">
-                    {miPerfil?.nombre?.charAt(0) ||
-                      user?.nombre?.charAt(0)?.toUpperCase()}
+              {/* Perfil compacto */}
+              <section className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div className="p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-r from-purple-600 to-blue-500 flex items-center justify-center text-white font-bold text-lg shadow">
+                      {(
+                        miPerfil?.nombre?.charAt(0) ||
+                        user?.nombre?.charAt(0) ||
+                        "U"
+                      ).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-base font-semibold text-gray-900 truncate">
+                        {miPerfil?.nombre || user?.nombre || "Usuario"}
+                      </h3>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="px-2 py-0.5 text-xs rounded-full bg-purple-50 text-purple-700 border border-purple-100">
+                          {miPerfil?.carrera || "Estudiante"}
+                        </span>
+                        {miPerfil?.semestre ? (
+                          <span className="px-2 py-0.5 text-xs rounded-full bg-gray-50 text-gray-700 border border-gray-200">
+                            Sem. {miPerfil.semestre}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-800">
-                      {miPerfil?.nombre || user?.nombre}
-                    </h3>
-                    <p className="text-gray-600 text-sm">
-                      {miPerfil?.carrera || "Estudiante"}
-                    </p>
-                  </div>
-                </div>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Seguidores</span>
-                    <span className="font-semibold text-purple-600">
-                      {estadisticas?.seguidores ?? "0"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Siguiendo</span>
-                    <span className="font-semibold">
-                      {estadisticas?.siguiendo ?? "0"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Publicaciones</span>
-                    <span className="font-semibold">
-                      {misPublicaciones?.length ?? "0"}
-                    </span>
-                  </div>
-                </div>
-              </div>
 
-              <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-                <h3 className="text-lg font-semibold text-gray-800 mb-4">
-                  Acciones Rápidas
-                </h3>
-                <div className="space-y-3">
-                  <button
-                    className="w-full bg-white border-2 border-gray-300 text-gray-700 px-4 py-3 rounded-xl font-semibold hover:border-purple-500 hover:text-purple-600 transition-all duration-300 text-left flex items-center space-x-2"
-                    onClick={() => setShowPreferenciasModal(true)}
-                  >
-                    <span>⚙️</span>
-                    <span>Preferencias</span>
-                  </button>
-                  <button
-                    className="w-full bg-white border-2 border-gray-300 text-gray-700 px-4 py-3 rounded-xl font-semibold hover:border-purple-500 hover:text-purple-600 transition-all duration-300 text-left flex items-center space-x-2"
-                    onClick={() => setShowInteresesModal(true)}
-                  >
-                    <span>🎭</span>
-                    <span>Intereses</span>
-                  </button>
+                  {/* Métricas */}
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-xl border border-gray-100 p-3 text-center">
+                      <div className="text-xs text-gray-500">Seguidores</div>
+                      <div className="mt-1 text-sm font-semibold text-purple-700">
+                        {estadisticas?.seguidores ?? 0}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-gray-100 p-3 text-center">
+                      <div className="text-xs text-gray-500">Siguiendo</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">
+                        {estadisticas?.siguiendo ?? 0}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-gray-100 p-3 text-center">
+                      <div className="text-xs text-gray-500">Publicaciones</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">
+                        {misPublicaciones?.length ?? 0}
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </section>
+
+              {/* Filtros */}
+              <section className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div className="px-6 pt-5 pb-1">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-gray-900">
+                      Filtros
+                    </h3>
+                    <span className="text-xs text-gray-500">Marketplace</span>
+                  </div>
+                </div>
+                <div className="px-6 pb-6">
+                  <div className="h-px bg-gray-100 my-4" />
+                  {/* Tu componente de filtros tal cual, incrustado */}
+                  <SearchFilters
+                    filters={filters}
+                    onFiltersChange={setFilters}
+                  />
+                </div>
+              </section>
+
+              {/* Acciones rápidas */}
+              <section className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div className="p-6">
+                  <h3 className="text-sm font-semibold text-gray-900 mb-4">
+                    Acciones rápidas
+                  </h3>
+
+                  <div className="space-y-3">
+                    <button
+                      onClick={() => setShowPreferenciasModal(true)}
+                      className="w-full group rounded-xl border-2 border-gray-200 hover:border-purple-500 transition-colors px-4 py-3 text-left"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-lg bg-gray-50 group-hover:bg-purple-50 flex items-center justify-center">
+                          <span className="text-base">⚙️</span>
+                        </div>
+                        <div>
+                          <div className="text-sm font-semibold text-gray-800 group-hover:text-purple-700">
+                            Preferencias
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            Presupuesto, tipo, reglas…
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={() => setShowInteresesModal(true)}
+                      className="w-full group rounded-xl border-2 border-gray-200 hover:border-purple-500 transition-colors px-4 py-3 text-left"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-lg bg-gray-50 group-hover:bg-purple-50 flex items-center justify-center">
+                          <span className="text-base">🎭</span>
+                        </div>
+                        <div>
+                          <div className="text-sm font-semibold text-gray-800 group-hover:text-purple-700">
+                            Intereses
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            Hábitos, compatibilidad…
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </section>
             </div>
           </aside>
 
@@ -502,36 +584,88 @@ const Dashboard = () => {
             {/* MARKETPLACE */}
             {activeTab === "marketplace" && (
               <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-                <div className="flex justify-between items-center mb-6">
+                {/* Encabezado con subtabs */}
+                <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
                   <h2 className="text-2xl font-bold text-gray-800">
                     🏠 Marketplace
                   </h2>
-                  <SearchFilters
-                    filters={filters}
-                    onFiltersChange={setFilters}
-                  />
+
+                  {/* Subpestañas */}
+                  <div className="flex gap-2 bg-gray-100 rounded-lg p-1">
+                    {[
+                      { key: "explorar", label: "Explorar" },
+                      { key: "mias", label: "Mis Publicaciones" },
+                    ].map((tab) => (
+                      <button
+                        key={tab.key}
+                        onClick={() => setActiveSubTab(tab.key)}
+                        className={`px-4 py-2 rounded-md text-sm font-semibold transition-all duration-200 ${
+                          activeSubTab === tab.key
+                            ? "bg-white shadow-sm text-purple-700"
+                            : "text-gray-600 hover:text-purple-600"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {isLoading ? (
-                  <div className="text-center py-12">
-                    <div className="w-12 h-12 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-gray-600">Buscando alojamientos...</p>
-                  </div>
-                ) : error ? (
-                  <div className="text-center py-12">
-                    <p className="text-red-600">
-                      Error al cargar los alojamientos
-                    </p>
-                  </div>
+                {/* Contenido dinámico */}
+                {activeSubTab === "explorar" ? (
+                  isLoading ? (
+                    <div className="text-center py-12">
+                      <div className="w-12 h-12 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                      <p className="text-gray-600">Buscando alojamientos...</p>
+                    </div>
+                  ) : error ? (
+                    <div className="text-center py-12">
+                      <p className="text-red-600">
+                        Error al cargar los alojamientos.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                      {alojamientos?.map((a) => (
+                        <AlojamientoCard
+                          key={a.id}
+                          alojamiento={a}
+                          isOwner={false}
+                        />
+                      ))}
+                    </div>
+                  )
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                    {alojamientos?.map((a) => (
-                      <AlojamientoCard
-                        key={a.id}
-                        alojamiento={a}
-                        isOwner={false}
-                      />
-                    ))}
+                  // 👉 Sección Mis publicaciones
+                  <div>
+                    {misPublicacionesLoading ? (
+                      <div className="text-center py-12">
+                        <div className="w-12 h-12 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                        <p className="text-gray-600">
+                          Cargando tus publicaciones...
+                        </p>
+                      </div>
+                    ) : misPublicacionesError ? (
+                      <div className="text-center py-12">
+                        <p className="text-red-600">
+                          No se pudieron cargar tus publicaciones.
+                        </p>
+                      </div>
+                    ) : (misPublicaciones?.length ?? 0) === 0 ? (
+                      <div className="text-center py-12 text-gray-600">
+                        Aún no has publicado ningún alojamiento.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                        {misPublicaciones.map((a) => (
+                          <AlojamientoCard
+                            key={a.id}
+                            alojamiento={a}
+                            isOwner={true}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -659,81 +793,248 @@ const Dashboard = () => {
                 )}
               </div>
             )}
-
             {/* PERFIL */}
             {activeTab === "perfil" && (
               <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-                <div className="text-center mb-8">
-                  <div className="w-24 h-24 bg-gradient-to-r from-purple-600 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-3xl mx-auto mb-4">
-                    {miPerfil?.nombre?.charAt(0) ||
-                      user?.nombre?.charAt(0)?.toUpperCase()}
+                {perfilLoading ? (
+                  <div className="text-center py-12">
+                    <div className="w-12 h-12 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                    <p className="text-gray-600">Cargando tu perfil...</p>
                   </div>
-                  <h2 className="text-2xl font-bold text-gray-800">
-                    {miPerfil?.nombre || user?.nombre}
-                  </h2>
-                  <p className="text-gray-600">
-                    {miPerfil?.email || user?.email}
-                  </p>
-                  {miPerfil?.carrera && (
-                    <p className="text-purple-600 font-semibold mt-1">
-                      {miPerfil.carrera}{" "}
-                      {miPerfil.semestre && `• Semestre ${miPerfil.semestre}`}
-                    </p>
-                  )}
-                </div>
+                ) : (
+                  <>
+                    {/* HEADER PERFIL */}
+                    <div className="flex flex-col items-center mb-8">
+                      <div className="relative">
+                        {avatarUrl ? (
+                          <img
+                            src={avatarUrl}
+                            alt={miPerfil?.nombre || "Foto de perfil"}
+                            className="w-24 h-24 rounded-full object-cover shadow-lg border-4 border-white"
+                          />
+                        ) : (
+                          <div className="w-24 h-24 bg-gradient-to-r from-purple-600 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-3xl shadow-lg">
+                            {(
+                              miPerfil?.nombre?.charAt(0) ||
+                              user?.nombre?.charAt(0) ||
+                              "U"
+                            ).toUpperCase()}
+                          </div>
+                        )}
 
-                {miPerfil?.bio && (
-                  <div className="bg-gray-50 p-4 rounded-xl mb-6">
-                    <p className="text-gray-700 italic">"{miPerfil.bio}"</p>
-                  </div>
+                        <span className="absolute -bottom-1 -right-1 bg-green-500 text-white text-xs px-2 py-0.5 rounded-full shadow">
+                          Online
+                        </span>
+                      </div>
+
+                      <h2 className="mt-4 text-2xl font-bold text-gray-800">
+                        {miPerfil?.nombre || user?.nombre}
+                      </h2>
+                      <p className="text-gray-600">
+                        {miPerfil?.email || user?.email}
+                      </p>
+
+                      {miPerfil?.carrera && (
+                        <p className="text-purple-600 font-semibold mt-1 flex items-center gap-2">
+                          🎓 {miPerfil.carrera}
+                          {miPerfil.semestre && (
+                            <span className="text-gray-500 text-sm">
+                              • Semestre {miPerfil.semestre}
+                            </span>
+                          )}
+                        </p>
+                      )}
+
+                      <div className="mt-4 flex flex-wrap justify-center gap-4 text-sm">
+                        <div className="px-4 py-2 rounded-full bg-gray-50 border">
+                          <span className="text-gray-500">
+                            Registrado desde:
+                          </span>{" "}
+                          <span className="font-semibold text-gray-800">
+                            {miPerfil?.fechaRegistro
+                              ? new Date(
+                                  miPerfil.fechaRegistro
+                                ).toLocaleDateString()
+                              : "—"}
+                          </span>
+                        </div>
+                        <div className="px-4 py-2 rounded-full bg-gray-50 border">
+                          <span className="text-gray-500">Seguidores:</span>{" "}
+                          <span className="font-semibold text-purple-700">
+                            {miPerfil?.totalSeguidores ??
+                              estadisticas?.seguidores ??
+                              0}
+                          </span>
+                        </div>
+                        <div className="px-4 py-2 rounded-full bg-gray-50 border">
+                          <span className="text-gray-500">Siguiendo:</span>{" "}
+                          <span className="font-semibold text-gray-900">
+                            {miPerfil?.totalSiguiendo ??
+                              estadisticas?.siguiendo ??
+                              0}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {miPerfil?.bio && (
+                      <div className="bg-purple-50 border border-purple-100 p-4 rounded-xl mb-8">
+                        <p className="text-gray-700 italic text-center">
+                          "{miPerfil.bio}"
+                        </p>
+                      </div>
+                    )}
+
+                    {/* PREFERENCIAS + INTERESES */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                      {/* Preferencias */}
+                      <div className="bg-gray-50 p-6 rounded-xl border border-gray-200">
+                        <div className="flex items-center justify-between mb-4">
+                          <h3 className="font-semibold text-gray-800 flex items-center gap-2">
+                            <span className="text-lg">⚙️</span> Mis Preferencias
+                          </h3>
+                          <button
+                            onClick={() => setShowPreferenciasModal(true)}
+                            className="text-purple-600 hover:text-purple-700 text-xs font-semibold"
+                          >
+                            Editar
+                          </button>
+                        </div>
+
+                        {preferencias ? (
+                          <div className="space-y-2 text-sm">
+                            <div className="flex justify-between">
+                              <span>Presupuesto máximo:</span>
+                              <span className="font-semibold">
+                                {preferencias.presupuestoMax
+                                  ? `$${preferencias.presupuestoMax}/mes`
+                                  : "No especificado"}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Ubicación preferida:</span>
+                              <span className="font-semibold">
+                                {preferencias.preferenciaUbicacion ||
+                                  "No especificado"}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Compartir habitación:</span>
+                              <span className="font-semibold">
+                                {preferencias.compartirHabitacion === true
+                                  ? "Sí"
+                                  : preferencias.compartirHabitacion === false
+                                  ? "No"
+                                  : "No especificado"}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Fumador:</span>
+                              <span className="font-semibold">
+                                {preferencias.fumador === true
+                                  ? "Sí acepta"
+                                  : preferencias.fumador === false
+                                  ? "Prefiere no fumadores"
+                                  : "No especificado"}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Mascotas:</span>
+                              <span className="font-semibold">
+                                {preferencias.mascotasPermitidas === true
+                                  ? "Permitidas"
+                                  : preferencias.mascotasPermitidas === false
+                                  ? "No permitidas"
+                                  : "No especificado"}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Horario de descanso:</span>
+                              <span className="font-semibold">
+                                {preferencias.horasDormirPreferidas ||
+                                  "No especificado"}
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-gray-500 text-sm">
+                            Aún no has configurado tus preferencias.{" "}
+                            <button
+                              onClick={() => setShowPreferenciasModal(true)}
+                              className="text-purple-600 hover:text-purple-700 font-semibold"
+                            >
+                              Configurar ahora →
+                            </button>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Intereses */}
+                      <div className="bg-gray-50 p-6 rounded-xl border border-gray-200">
+                        <div className="flex items-center justify-between mb-4">
+                          <h3 className="font-semibold text-gray-800 flex items-center gap-2">
+                            <span className="text-lg">🎭</span> Mis Intereses
+                          </h3>
+                          <button
+                            onClick={() => setShowInteresesModal(true)}
+                            className="text-purple-600 hover:text-purple-700 text-xs font-semibold"
+                          >
+                            Editar
+                          </button>
+                        </div>
+
+                        {intereses ? (
+                          <div className="space-y-3 text-sm">
+                            <div className="flex justify-between">
+                              <span>Personalidad:</span>
+                              <span className="font-semibold">
+                                {intereses.personalidad || "No especificado"}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Nivel de limpieza:</span>
+                              <span className="font-semibold">
+                                {intereses.nivelLimpieza || "No especificado"}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Fiestas:</span>
+                              <span className="font-semibold">
+                                {intereses.fiestas === true
+                                  ? "Le gustan las fiestas"
+                                  : intereses.fiestas === false
+                                  ? "Prefiere ambientes tranquilos"
+                                  : "No especificado"}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Horario de estudio:</span>
+                              <span className="font-semibold">
+                                {intereses.horarioEstudio || "No especificado"}
+                              </span>
+                            </div>
+
+                            {/* música / deportes / hobbies en chips */}
+                            {/* ... (tu bloque actual está bien, solo revisa textos) */}
+                          </div>
+                        ) : (
+                          <p className="text-gray-500 text-sm">
+                            Aún no has configurado tus intereses.{" "}
+                            <button
+                              onClick={() => setShowInteresesModal(true)}
+                              className="text-purple-600 hover:text-purple-700 font-semibold"
+                            >
+                              Configurar ahora →
+                            </button>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Favoritos + seguidores/siguiendo (como ya lo tienes) */}
+                    {/* ... */}
+                  </>
                 )}
-
-                {/* Preferencias / Intereses */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                  <div className="bg-gray-50 p-6 rounded-xl">
-                    <h3 className="font-semibold text-gray-800 mb-4">
-                      Mis Preferencias
-                    </h3>
-                    <div className="space-y-2 text-sm">
-                      <div className="flex justify-between">
-                        <span>Presupuesto:</span>
-                        <span className="font-semibold">$800/mes</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Tipo preferido:</span>
-                        <span className="font-semibold">Departamento</span>
-                      </div>
-                      <button
-                        onClick={() => setShowPreferenciasModal(true)}
-                        className="text-purple-600 hover:text-purple-700 text-sm font-semibold mt-2"
-                      >
-                        Editar preferencias →
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="bg-gray-50 p-6 rounded-xl">
-                    <h3 className="font-semibold text-gray-800 mb-4">
-                      Mis Intereses
-                    </h3>
-                    <div className="space-y-2 text-sm">
-                      <div className="flex justify-between">
-                        <span>Personalidad:</span>
-                        <span className="font-semibold">Equilibrado</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Limpieza:</span>
-                        <span className="font-semibold">Alto</span>
-                      </div>
-                      <button
-                        onClick={() => setShowInteresesModal(true)}
-                        className="text-purple-600 hover:text-purple-700 text-sm font-semibold mt-2"
-                      >
-                        Editar intereses →
-                      </button>
-                    </div>
-                  </div>
-                </div>
 
                 {/* Alojamientos favoritos */}
                 <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 mb-8">
@@ -755,25 +1056,24 @@ const Dashboard = () => {
                     <p className="text-red-600">
                       No se pudieron cargar tus favoritos.
                     </p>
-                  ) : favoritos.length === 0 ? (
+                  ) : (Array.isArray(favoritos) ? favoritos : []).length ===
+                    0 ? (
                     <p className="text-gray-600">
                       Aún no has agregado alojamientos a favoritos.
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                      {favoritos.map((a) => (
-                        <div
-                          key={a.id}
-                          onClick={() => setSelectedAlojamiento(a)}
-                          className="cursor-pointer"
-                        >
+                      {(favoritos || [])
+                        // 🔧 Normaliza por si el backend devuelve { alojamiento: {...}, ... }
+                        .map((f) => (f?.alojamiento ? f.alojamiento : f))
+                        .map((a) => (
                           <AlojamientoCard
+                            key={a.id}
                             alojamiento={a}
                             isOwner={false}
                             onFavoritoChange={() => refetchFav()}
                           />
-                        </div>
-                      ))}
+                        ))}
                     </div>
                   )}
                 </div>

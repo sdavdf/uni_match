@@ -6,6 +6,8 @@ import RegisterForm from "../components/forms/RegisterForm";
 import Dashboard from "../pages/DashboardPage";
 import OnboardingPage from "../pages/OnboardingPage";
 import RequireOnboarding from "../guards/RequireOnboarding";
+import ModoUsuarioPage from "../pages/ModoUsuarioPage";
+import ProveedorDashboardPage from "../pages/ProveedorDashboardPage";
 
 export default function AppRouter() {
   const { isAuthenticated } = useAuth();
@@ -13,15 +15,22 @@ export default function AppRouter() {
   return (
     <Routes>
       <Route
-        path="/login"
+        path="/modo"
         element={
           isAuthenticated ? (
-            <Navigate to="/dashboard" replace />
+            <ModoUsuarioPage />
           ) : (
-            <AuthLayout currentForm="login">
-              <LoginForm />
-            </AuthLayout>
+            <Navigate to="/login" replace />
           )
+        }
+      />
+
+      <Route
+        path="/login"
+        element={
+          <AuthLayout currentForm="login">
+            <LoginForm />
+          </AuthLayout>
         }
       />
 
@@ -60,6 +69,17 @@ export default function AppRouter() {
             <RequireOnboarding>
               <Dashboard />
             </RequireOnboarding>
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+
+      <Route
+        path="/publicar"
+        element={
+          isAuthenticated ? (
+            <ProveedorDashboardPage />
           ) : (
             <Navigate to="/login" replace />
           )

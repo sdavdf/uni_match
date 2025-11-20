@@ -1,7 +1,10 @@
 // src/components/alojamiento/AlojamientoDetailsModal.jsx
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useGetPerfilUsuarioQuery } from "../../store/usuario/usuariosApi";
 import { useGetAlojamientoByIdQuery } from "../../store/alojamiento/alojamientoApi";
+
+// 🔗 Ajusta esto si tu backend cambia de puerto o contexto
+const API_BASE = "http://localhost:8084/api";
 
 // Utilidades
 const pick = (...vals) => vals.find(v => v !== undefined && v !== null && v !== "");
@@ -15,6 +18,13 @@ const asList = (v) => {
     .filter(Boolean);
 };
 
+// Construye la URL completa de la imagen
+const getImageUrl = (file) => {
+  if (!file) return "/default-housing.jpg";
+  if (/^https?:\/\//i.test(file)) return file; // ya viene completa
+  return `${API_BASE}/uploads/${file}`;
+};
+
 // Componente auxiliar para filas
 const Row = ({ label, children }) => (
   <div className="flex items-start justify-between py-1">
@@ -23,17 +33,21 @@ const Row = ({ label, children }) => (
   </div>
 );
 
-export default function AlojamientoDetailsModal({ 
-  open, 
-  onClose, 
-  alojamiento, 
-  alojamientoId 
+export default function AlojamientoDetailsModal({
+  open,
+  onClose,
+  alojamiento,
+  alojamientoId
 }) {
   // Queries
-  const { data: aloFull } = useGetAlojamientoByIdQuery(alojamientoId, { 
-    skip: !alojamientoId 
+  const { data: aloFull } = useGetAlojamientoByIdQuery(alojamientoId, {
+    skip: !alojamientoId
   });
   const alo = aloFull || alojamiento || {};
+
+  // Estado para foto activa en la galería
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const fotos = Array.isArray(alo.fotos) ? alo.fotos : [];
 
   // Obtener información del propietario
   const ownerId = useMemo(
@@ -41,8 +55,8 @@ export default function AlojamientoDetailsModal({
     [alo]
   );
 
-  const { data: owner } = useGetPerfilUsuarioQuery(ownerId, { 
-    skip: !ownerId 
+  const { data: owner } = useGetPerfilUsuarioQuery(ownerId, {
+    skip: !ownerId
   });
 
   // Datos mapeados
@@ -58,12 +72,13 @@ export default function AlojamientoDetailsModal({
   const reglas = asList(alo.reglas);
 
   // Información del propietario
-  const ownerNombre = pick(
-    alo.publicadorNombre,
-    owner?.nombreCompleto,
-    owner?.nombre,
-    `${owner?.nombres ?? ""} ${owner?.apellidos ?? ""}`.trim()
-  ) || "—";
+  const ownerNombre =
+    pick(
+      alo.publicadorNombre,
+      owner?.nombreCompleto,
+      owner?.nombre,
+      `${owner?.nombres ?? ""} ${owner?.apellidos ?? ""}`.trim()
+    ) || "—";
 
   const ownerEmail = pick(owner?.email, owner?.correo) || "—";
   const ownerTelefono = pick(owner?.telefono, owner?.celular, owner?.phone) || "—";
@@ -76,8 +91,8 @@ export default function AlojamientoDetailsModal({
         {/* Header */}
         <div className="px-6 py-4 border-b flex items-center justify-between">
           <h3 className="text-xl font-semibold text-gray-900">{titulo}</h3>
-          <button 
-            onClick={onClose} 
+          <button
+            onClick={onClose}
             className="text-gray-500 hover:text-gray-700 text-lg"
           >
             ✕
@@ -86,6 +101,44 @@ export default function AlojamientoDetailsModal({
 
         {/* Contenido */}
         <div className="p-6 space-y-6">
+          {/* 🖼 Galería de fotos */}
+          {fotos.length > 0 && (
+            <div className="space-y-3">
+              {/* Imagen principal */}
+              <div className="w-full aspect-video rounded-xl overflow-hidden border border-gray-200 bg-gray-100">
+                <img
+                  src={getImageUrl(fotos[activePhotoIndex])}
+                  alt={`${titulo} - foto ${activePhotoIndex + 1}`}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+
+              {/* Thumbnails */}
+              {fotos.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {fotos.map((foto, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActivePhotoIndex(idx)}
+                      className={`relative flex-shrink-0 w-20 h-16 rounded-lg overflow-hidden border ${
+                        activePhotoIndex === idx
+                          ? "border-purple-500 ring-2 ring-purple-300"
+                          : "border-gray-200 hover:border-purple-300"
+                      }`}
+                    >
+                      <img
+                        src={getImageUrl(foto)}
+                        alt={`Miniatura ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Información básica y propietario */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Información del alojamiento */}

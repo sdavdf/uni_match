@@ -16,8 +16,8 @@ import {
 } from "../store/preferencia/preferenciasApi";
 
 import {
-  useCreateInteresesMutation,
-  useUpdateInteresesMutation,
+
+  useSaveInteresesMutation,
 } from "../store/interes/interesesApi";
 
 const OnboardingPage = () => {
@@ -30,8 +30,7 @@ const OnboardingPage = () => {
   const [createPrefs] = useCreatePreferenciasMutation();
   const [updatePrefs] = useUpdatePreferenciasMutation();
 
-  const [createInts] = useCreateInteresesMutation();
-  const [updateInts] = useUpdateInteresesMutation();
+  const [saveInts] = useSaveInteresesMutation();
 
   const [saving, setSaving] = useState(false);
 
@@ -69,18 +68,14 @@ const OnboardingPage = () => {
         compartirHabitacion: !!preferencias.compartirHabitacion,
         fumador: !!preferencias.fumador,
         mascotasPermitidas: !!preferencias.mascotasPermitidas,
-        horasDormirPreferidas: (
-          preferencias.horasDormirPreferidas || ""
-        ).trim(),
+        horasDormirPreferidas: (preferencias.horasDormirPreferidas || "").trim(),
         distanciaMaxima: preferencias.distanciaMaxima
           ? Number(preferencias.distanciaMaxima)
           : null,
-        tipoAlojamientoPreferido: (
-          preferencias.tipoAlojamientoPreferido || ""
-        ).trim(),
+        tipoAlojamientoPreferido: (preferencias.tipoAlojamientoPreferido || "").trim(),
       });
 
-      // 3) INTERESES
+      // 3) INTERESES (AHORA SOLO CON saveIntereses / PUT upsert)
       const toArray = (v) =>
         Array.isArray(v)
           ? v
@@ -90,7 +85,8 @@ const OnboardingPage = () => {
               .map((s) => s.trim())
               .filter(Boolean)
           : [];
-      await tryPostThenPut(createInts, updateInts, {
+
+      await saveInts({
         musica: toArray(intereses.musica),
         deportes: toArray(intereses.deportes),
         hobbies: toArray(intereses.hobbies),
@@ -98,7 +94,7 @@ const OnboardingPage = () => {
         nivelLimpieza: (intereses.nivelLimpieza || "").trim(),
         personalidad: (intereses.personalidad || "").trim(),
         horarioEstudio: (intereses.horarioEstudio || "").trim(),
-      });
+      }).unwrap();
 
       // 4) Backend: marcar completado
       await setCompletado(true).unwrap();

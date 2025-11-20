@@ -1,8 +1,9 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useCreateAlojamientoMutation } from '../../store/alojamiento/alojamientoApi'
 
 const CreatePublicationModal = ({ onClose }) => {
   const [createAlojamiento, { isLoading }] = useCreateAlojamientoMutation()
+
   const [formData, setFormData] = useState({
     nombre: '',
     descripcion: '',
@@ -13,11 +14,14 @@ const CreatePublicationModal = ({ onClose }) => {
     calificacion: '',
     direccion: '',
     longitud: '',
-    fotos: [''],
+    fotos: [],          // <- solo nombres/URLs, se llena al final
     caracteristicas: []
   })
 
-  const [nuevaFoto, setNuevaFoto] = useState('')
+  // 🔹 NUEVO: manejo de archivos locales (drag & drop / input file)
+  const [selectedFiles, setSelectedFiles] = useState([])   // File[]
+  const [previewUrls, setPreviewUrls] = useState([])       // para <img>
+  const [nuevaFoto, setNuevaFoto] = useState('')          // URLs manuales opcionales
   const [nuevaCaracteristica, setNuevaCaracteristica] = useState('')
 
   const handleChange = (e) => {
@@ -27,60 +31,139 @@ const CreatePublicationModal = ({ onClose }) => {
     })
   }
 
+  // ------------ FOTOS: FILES --------------
+
+  const handleFiles = (files) => {
+    const arr = Array.from(files || []).filter(f => f.type.startsWith('image/'))
+    if (!arr.length) return
+
+    setSelectedFiles(prev => [...prev, ...arr])
+
+    const newPreviews = arr.map(file => URL.createObjectURL(file))
+    setPreviewUrls(prev => [...prev, ...newPreviews])
+  }
+
+  const handleFileInputChange = (e) => {
+    handleFiles(e.target.files)
+  }
+
+  const handleDrop = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    handleFiles(e.dataTransfer.files)
+  }
+
+  const handleDragOver = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  const removeSelectedFile = (index) => {
+    setSelectedFiles(prev => prev.filter((_, i) => i !== index))
+    setPreviewUrls(prev => prev.filter((_, i) => i !== index))
+  }
+
+  // Limpieza de ObjectURLs
+  useEffect(() => {
+    return () => {
+      previewUrls.forEach(url => URL.revokeObjectURL(url))
+    }
+  }, [previewUrls])
+
+  // ------------ FOTOS: URLs MANUALES (opcional) --------------
+
   const agregarFoto = () => {
     if (nuevaFoto.trim()) {
-      setFormData({
-        ...formData,
-        fotos: [...formData.fotos, nuevaFoto.trim()]
-      })
+      setFormData(prev => ({
+        ...prev,
+        fotos: [...prev.fotos, nuevaFoto.trim()]
+      }))
       setNuevaFoto('')
     }
   }
 
   const eliminarFoto = (index) => {
-    const nuevasFotos = formData.fotos.filter((_, i) => i !== index)
-    setFormData({
-      ...formData,
-      fotos: nuevasFotos
-    })
+    setFormData(prev => ({
+      ...prev,
+      fotos: prev.fotos.filter((_, i) => i !== index)
+    }))
   }
+
+  // ------------ CARACTERÍSTICAS --------------
 
   const agregarCaracteristica = () => {
     if (nuevaCaracteristica.trim()) {
-      setFormData({
-        ...formData,
-        caracteristicas: [...formData.caracteristicas, nuevaCaracteristica.trim()]
-      })
+      setFormData(prev => ({
+        ...prev,
+        caracteristicas: [...prev.caracteristicas, nuevaCaracteristica.trim()]
+      }))
       setNuevaCaracteristica('')
     }
   }
 
   const eliminarCaracteristica = (index) => {
-    const nuevasCaracteristicas = formData.caracteristicas.filter((_, i) => i !== index)
-    setFormData({
-      ...formData,
-      caracteristicas: nuevasCaracteristicas
+    setFormData(prev => ({
+      ...prev,
+      caracteristicas: prev.caracteristicas.filter((_, i) => i !== index)
+    }))
+  }
+
+  // 🔹 NUEVO: subida de imágenes al backend antes de crear el alojamiento
+  const uploadImages = async () => {
+    if (!selectedFiles.length) return []
+
+    const fd = new FormData()
+    selectedFiles.forEach(file => fd.append('files', file))
+
+    const token = localStorage.getItem('token')
+
+    const res = await fetch('http://localhost:8084/api/uploads/alojamientos', {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: fd
     })
+
+    if (!res.ok) {
+      throw new Error('Error subiendo imágenes')
+    }
+
+    const data = await res.json()
+    // ajusta esto según lo que devuelva tu backend
+    if (Array.isArray(data)) return data
+    if (Array.isArray(data.files)) return data.files
+    return []
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    
-    const datosEnvio = {
-      ...formData,
-      precio: parseFloat(formData.precio),
-      distancia: parseFloat(formData.distancia),
-      habitaciones: parseInt(formData.habitaciones),
-      calificacion: formData.calificacion ? parseFloat(formData.calificacion) : 0,
-      fotos: formData.fotos.filter(foto => foto.trim() !== ''),
-      caracteristicas: formData.caracteristicas
-    }
 
     try {
+      // 1) Subir imágenes seleccionadas (si hay)
+      const uploadedNames = await uploadImages()
+
+      // 2) Construir fotos finales: URLs manuales + nombres subidos
+      const fotosLimpias = [
+        ...formData.fotos.filter(f => f && f.trim() !== ''),
+        ...uploadedNames
+      ]
+
+      const datosEnvio = {
+        ...formData,
+        precio: parseFloat(formData.precio),
+        distancia: parseFloat(formData.distancia),
+        habitaciones: parseInt(formData.habitaciones, 10),
+        calificacion: formData.calificacion
+          ? parseFloat(formData.calificacion)
+          : 0,
+        fotos: fotosLimpias,
+        caracteristicas: formData.caracteristicas
+      }
+
       await createAlojamiento(datosEnvio).unwrap()
       onClose()
     } catch (error) {
       console.error('Error creando publicación:', error)
+      alert(error?.data?.message || error?.message || 'No se pudo crear el alojamiento')
     }
   }
 
@@ -101,7 +184,9 @@ const CreatePublicationModal = ({ onClose }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             {/* Nombre */}
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Nombre del alojamiento *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Nombre del alojamiento *
+              </label>
               <input
                 type="text"
                 name="nombre"
@@ -115,7 +200,9 @@ const CreatePublicationModal = ({ onClose }) => {
 
             {/* Descripción */}
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Descripción *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Descripción *
+              </label>
               <textarea
                 name="descripcion"
                 value={formData.descripcion}
@@ -129,7 +216,9 @@ const CreatePublicationModal = ({ onClose }) => {
 
             {/* Precio */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Precio mensual ($) *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Precio mensual ($) *
+              </label>
               <input
                 type="number"
                 step="0.01"
@@ -144,7 +233,9 @@ const CreatePublicationModal = ({ onClose }) => {
 
             {/* Distancia */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Distancia a universidad (km) *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Distancia a universidad (km) *
+              </label>
               <input
                 type="number"
                 step="0.1"
@@ -159,7 +250,9 @@ const CreatePublicationModal = ({ onClose }) => {
 
             {/* Habitaciones */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Habitaciones *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Habitaciones *
+              </label>
               <input
                 type="number"
                 name="habitaciones"
@@ -173,7 +266,9 @@ const CreatePublicationModal = ({ onClose }) => {
 
             {/* Disponibilidad */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Disponibilidad *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Disponibilidad *
+              </label>
               <select
                 name="disponibilidad"
                 value={formData.disponibilidad}
@@ -189,7 +284,9 @@ const CreatePublicationModal = ({ onClose }) => {
 
             {/* Calificación */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Calificación (0-5)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Calificación (0-5)
+              </label>
               <input
                 type="number"
                 step="0.1"
@@ -205,7 +302,9 @@ const CreatePublicationModal = ({ onClose }) => {
 
             {/* Dirección */}
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Dirección completa *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Dirección completa *
+              </label>
               <input
                 type="text"
                 name="direccion"
@@ -219,7 +318,9 @@ const CreatePublicationModal = ({ onClose }) => {
 
             {/* Longitud */}
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Longitud (coordenada)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Longitud (coordenada)
+              </label>
               <input
                 type="text"
                 name="longitud"
@@ -230,16 +331,69 @@ const CreatePublicationModal = ({ onClose }) => {
               />
             </div>
 
-            {/* Fotos */}
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Fotos</label>
-              <div className="space-y-3">
+            {/* 🔹 FOTOS: drag & drop + preview + URLs opcionales */}
+            <div className="md:col-span-2 space-y-4">
+              <label className="block text-sm font-medium text-gray-700">
+                Fotos del alojamiento
+              </label>
+
+              {/* Dropzone */}
+              <div
+                className="border-2 border-dashed border-gray-300 rounded-xl p-6 flex flex-col items-center justify-center text-center cursor-pointer hover:border-purple-400 hover:bg-purple-50/40 transition-colors"
+                onDrop={handleDrop}
+                onDragOver={handleDragOver}
+                onClick={() => document.getElementById('file-input-alojamiento')?.click()}
+              >
+                <input
+                  id="file-input-alojamiento"
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleFileInputChange}
+                />
+                <span className="text-3xl mb-2">📂</span>
+                <p className="text-sm text-gray-700 font-medium">
+                  Arrastra y suelta imágenes aquí
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  o haz clic para seleccionar desde tu dispositivo
+                </p>
+              </div>
+
+              {/* Previsualizaciones de archivos */}
+              {previewUrls.length > 0 && (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {previewUrls.map((url, index) => (
+                    <div key={index} className="relative group">
+                      <img
+                        src={url}
+                        alt={`preview-${index}`}
+                        className="w-full h-28 object-cover rounded-lg border border-gray-200"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeSelectedFile(index)}
+                        className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* URLs manuales (opcional) */}
+              <div className="space-y-2">
+                <p className="text-xs text-gray-500">
+                  También puedes agregar imágenes desde una URL pública:
+                </p>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={nuevaFoto}
                     onChange={(e) => setNuevaFoto(e.target.value)}
-                    placeholder="URL de la foto"
+                    placeholder="https://mis-fotos.com/imagen.jpg"
                     className="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   />
                   <button 
@@ -250,28 +404,33 @@ const CreatePublicationModal = ({ onClose }) => {
                     +
                   </button>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {formData.fotos.map((foto, index) => (
-                    foto && (
+
+                {formData.fotos.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {formData.fotos.map((foto, index) => (
                       <div key={index} className="bg-gray-100 px-3 py-2 rounded-lg flex items-center gap-2">
-                        <span className="text-sm text-gray-700">{foto}</span>
+                        <span className="text-xs text-gray-700 max-w-[200px] truncate">
+                          {foto}
+                        </span>
                         <button 
                           type="button" 
                           onClick={() => eliminarFoto(index)}
-                          className="text-red-500 hover:text-red-700 font-bold"
+                          className="text-red-500 hover:text-red-700 font-bold text-sm"
                         >
                           ×
                         </button>
                       </div>
-                    )
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
             {/* Características */}
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Características</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Características
+              </label>
               <div className="space-y-3">
                 <div className="flex gap-2">
                   <input
@@ -307,6 +466,7 @@ const CreatePublicationModal = ({ onClose }) => {
             </div>
           </div>
 
+          {/* Footer */}
           <div className="flex gap-4 justify-end pt-6 border-t border-gray-200">
             <button 
               type="button" 

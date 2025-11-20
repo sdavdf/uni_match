@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react'
 import { 
   useGetInteresesQuery, 
-  useCreateInteresesMutation, 
-  useUpdateInteresesMutation 
+  useSaveInteresesMutation,   // ✅ nuevo hook unificado
 } from '../../store/interes/interesesApi'
 
 const InteresesModal = ({ onClose }) => {
   const { data: intereses } = useGetInteresesQuery()
-  const [createIntereses, { isLoading: isLoadingCreate }] = useCreateInteresesMutation()
-  const [updateIntereses, { isLoading: isLoadingUpdate }] = useUpdateInteresesMutation()
+  const [saveIntereses, { isLoading }] = useSaveInteresesMutation() // ✅ un solo mutation
 
   const [formData, setFormData] = useState({
     musica: [],
@@ -103,18 +101,13 @@ const InteresesModal = ({ onClose }) => {
     e.preventDefault()
     
     try {
-      if (intereses) {
-        await updateIntereses(formData).unwrap()
-      } else {
-        await createIntereses(formData).unwrap()
-      }
+      // ✅ ahora siempre usamos PUT upsert
+      await saveIntereses(formData).unwrap()
       onClose()
     } catch (error) {
       console.error('Error guardando intereses:', error)
     }
   }
-
-  const isLoading = isLoadingCreate || isLoadingUpdate
 
   return (
     <div className="modal-overlay">
@@ -266,7 +259,9 @@ const InteresesModal = ({ onClose }) => {
               Cancelar
             </button>
             <button type="submit" className="btn-primary" disabled={isLoading}>
-              {isLoading ? 'Guardando...' : (intereses ? 'Actualizar Intereses' : 'Guardar Intereses')}
+              {isLoading
+                ? 'Guardando...'
+                : (intereses ? 'Actualizar Intereses' : 'Guardar Intereses')}
             </button>
           </div>
         </form>
