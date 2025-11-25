@@ -113,6 +113,7 @@ const Dashboard = () => {
   } = useBuscarUsuariosQuery(searchTerm, { skip: !searchTerm?.trim() });
 
   const userIdForReco = miPerfil?.id ?? user?.id;
+
   const {
     data: recomendados = [],
     isLoading: recLoading,

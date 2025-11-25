@@ -16,7 +16,7 @@ const FavoritesSection = () => {
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-gray-800">Alojamientos favoritos</h3>
         <button onClick={() => refetch()} className="text-sm text-purple-600 hover:text-purple-700 font-medium">
-          Refrescar
+          Refresca
         </button>
       </div>
 
