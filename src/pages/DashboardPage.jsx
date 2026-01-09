@@ -3,6 +3,23 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../hooks/useAuth";
 
 import {
+  Home,
+  Users,
+  Inbox,
+  User,
+  Search,
+  Calendar,
+  House,
+  DollarSign,
+  AlertTriangle,
+  LogOut,
+  Plus,
+  Eye,
+  Check,
+  X,
+} from "lucide-react";
+
+import {
   useGetAlojamientosQuery,
   useGetMisPublicacionesQuery,
 } from "../store/alojamiento/alojamientoApi";
@@ -22,6 +39,8 @@ import {
   useCancelarSolicitudMutation,
 } from "../store/solicitud/solicitudesApi";
 
+import RecommendationBadges from "../components/social/RecommendationBadges";
+
 // FastAPI (recomm)
 import { useGetRecomendadosQuery } from "../store/recomm/recommApi";
 
@@ -36,9 +55,10 @@ import InteresesModal from "../components/modals/InteresesModal";
 import OnboardingModal from "../components/onboarding/OnboardingModal";
 import UserProfileCard from "../components/social/UserProfileCard";
 import UserProfileModal from "../components/social/UserProfileModal";
-import RecommendationsGrid from "../components/social/RecommendationsGrid";
 import SolicitudDetailsModal from "../components/solicitudes/SolicitudDetailsModal";
 import AlojamientoDetailsModal from "../components/alojamiento/AlojamientoDetailsModal";
+
+import RecommendationSection from "../components/social/RecommendationSection";
 
 const ESTADOS = ["TODOS", "PENDIENTE", "ACEPTADA", "RECHAZADA", "CANCELADA"];
 
@@ -114,16 +134,17 @@ const Dashboard = () => {
 
   const userIdForReco = miPerfil?.id ?? user?.id;
 
-  const {
-    data: recomendados = [],
-    isLoading: recLoading,
-    isFetching: recFetching,
-    error: recError,
-    refetch: refetchReco,
-  } = useGetRecomendadosQuery(
-    { userId: userIdForReco, topN: 12 },
-    { skip: !userIdForReco }
-  );
+  const { data: recomendados = [], refetch: refetchReco } =
+    useGetRecomendadosQuery(
+      { userId: userIdForReco, topN: 12 },
+      { skip: !userIdForReco }
+    );
+  const recomendadosNormalizados = recomendados.map((u) => ({
+    ...u,
+    compatibilidad: Math.round((u.similitud ?? 0) * 100),
+  }));
+
+  console.log("RECOMENDADOS => ", recomendados);
 
   const {
     data: alojamientos,
@@ -343,40 +364,60 @@ const Dashboard = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-3">
-              <h1 className="text-2xl font-bold text-purple-600">UniStay</h1>
+              <h1 className="text-2xl font-bold text-gray-900">UniStay</h1>
 
-              <nav className="hidden md:flex space-x-1 ml-8">
+              <nav className="hidden md:flex ml-8 gap-2">
                 {[
-                  { key: "marketplace", label: "🏠 Marketplace" },
-                  { key: "compañeros", label: "🤝 Compañeros" },
-                  { key: "solicitudes", label: "📨 Solicitudes" },
-                  { key: "perfil", label: "👤 Mi Perfil" },
+                  {
+                    key: "marketplace",
+                    label: "Marketplace",
+                    icon: <Home size={18} />,
+                  },
+                  {
+                    key: "compañeros",
+                    label: "Compañeros",
+                    icon: <Users size={18} />,
+                  },
+                  {
+                    key: "solicitudes",
+                    label: "Solicitudes",
+                    icon: <Inbox size={18} />,
+                  },
+                  {
+                    key: "perfil",
+                    label: "Mi perfil",
+                    icon: <User size={18} />,
+                  },
                 ].map((tab) => {
                   const isActive = activeTab === tab.key;
-                  const base = `px-4 py-2 rounded-lg font-semibold transition-all duration-200 ${
-                    isActive
-                      ? "bg-purple-100 text-purple-700"
-                      : "text-gray-700 hover:bg-gray-100"
-                  }`;
+
                   return (
                     <button
                       key={tab.key}
-                      className={base}
                       onClick={() => {
                         setActiveTab(tab.key);
                         if (tab.key === "compañeros" && userIdForReco)
                           refetchReco();
                         if (tab.key === "perfil") refetchFav();
                       }}
+                      className={`px-4 py-2 rounded-2xl font-semibold flex items-center gap-2 transition-all duration-200
+          ${
+            isActive
+              ? "bg-indigo-600 text-white shadow-sm"
+              : "bg-white text-slate-700 border hover:bg-slate-50"
+          }`}
                     >
-                      <span className="inline-flex items-center gap-2">
+                      <span className="flex items-center gap-2">
+                        {tab.icon}
                         {tab.label}
-                        {tab.key === "solicitudes" && solicitudesCount > 0 && (
-                          <span className="inline-flex items-center justify-center text-xs font-bold bg-purple-600 text-white rounded-full min-w-[20px] h-5 px-1">
-                            {solicitudesCount}
-                          </span>
-                        )}
                       </span>
+
+                      {/* Badge contador solicitudes */}
+                      {tab.key === "solicitudes" && solicitudesCount > 0 && (
+                        <span className="ml-1 inline-flex items-center justify-center text-xs font-bold bg-rose-600 text-white rounded-full min-w-[22px] h-5 px-1">
+                          {solicitudesCount}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -401,21 +442,23 @@ const Dashboard = () => {
               )}
 
               <button
-                className="bg-gradient-to-r from-purple-600 to-blue-500 text-white px-4 py-2 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-600 transition-all duration-300 text-sm"
+                className="bg-indigo-600 text-white px-4 py-2 rounded-full font-semibold hover:bg-indigo-700 transition-all text-sm shadow-sm"
                 onClick={() => setShowCreateModal(true)}
               >
-                + Publicar
+                Publicar Alojamiento +
               </button>
 
               <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-r from-purple-600 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-sm">
+                <div className="w-9 h-9 bg-gray-800 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm ring-2 ring-white">
                   {miPerfil?.nombre?.charAt(0) ||
                     user?.nombre?.charAt(0)?.toUpperCase()}
                 </div>
+
                 <button
                   onClick={logout}
-                  className="text-gray-500 hover:text-red-600 text-xs transition-colors"
+                  className="flex items-center gap-1 text-gray-500 hover:text-red-600 text-xs font-medium"
                 >
+                  <LogOut size={14} />
                   Salir
                 </button>
               </div>
@@ -637,7 +680,7 @@ const Dashboard = () => {
                     </div>
                   )
                 ) : (
-                  // 👉 Sección Mis publicaciones
+                  // Sección Mis publicaciones
                   <div>
                     {misPublicacionesLoading ? (
                       <div className="text-center py-12">
@@ -690,16 +733,25 @@ const Dashboard = () => {
                     <h3 className="text-lg font-semibold text-gray-800 mb-4">
                       Resultados para “{searchTerm}”
                     </h3>
+
                     {buscLoading || buscFetching ? (
                       <p className="text-gray-600">Buscando…</p>
                     ) : usuariosBuscados?.length ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {usuariosBuscados.map((u) => (
-                          <UserProfileCard
-                            key={u.id}
-                            user={u}
-                            onUserClick={handleUserClick}
-                          />
+                          <div key={u.id}>
+                            <RecommendationBadges
+                              reasons={[
+                                { icon: "🔥", label: "Alta compatibilidad" },
+                                { icon: "🧩", label: "Intereses similares" },
+                                { icon: "💰", label: "Presupuesto cercano" },
+                              ]}
+                            />
+                            <UserProfileCard
+                              user={u}
+                              onUserClick={handleUserClick}
+                            />
+                          </div>
                         ))}
                       </div>
                     ) : (
@@ -710,13 +762,31 @@ const Dashboard = () => {
                   </>
                 ) : (
                   <>
-                    <h3 className="text-lg font-semibold text-gray-800 mb-4">
-                      Recomendados para ti
+                    <h3 className="text-lg font-semibold text-gray-800 mb-6">
+                      Personas recomendadas para ti
                     </h3>
-                    <RecommendationsGrid
-                      loading={recLoading || recFetching}
-                      error={recError}
-                      data={recomendados}
+
+                    <RecommendationSection
+                      icon="🔥"
+                      title="Alta compatibilidad"
+                      subtitle="Usuarios con mayor afinidad general contigo"
+                      users={recomendadosNormalizados}
+                      onUserClick={handleUserClick}
+                    />
+
+                    <RecommendationSection
+                      icon="🧩"
+                      title="Intereses similares"
+                      subtitle="Coincidencias en hobbies, música y estilo de vida"
+                      users={recomendadosNormalizados}
+                      onUserClick={handleUserClick}
+                    />
+
+                    <RecommendationSection
+                      icon="💰"
+                      title="Presupuesto cercano"
+                      subtitle="Personas con un rango económico similar"
+                      users={recomendadosNormalizados}
                       onUserClick={handleUserClick}
                     />
                   </>

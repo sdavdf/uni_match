@@ -1,14 +1,14 @@
-// src/components/alojamiento/SearchFilters.jsx
 import React from "react";
+import { SlidersHorizontal, Trash2, Check, ArrowUpDown } from "lucide-react";
 
 const SegButton = ({ active, children, onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`px-3 py-2 text-sm rounded-lg border transition-colors ${
+    className={`px-3 py-2 text-sm rounded-lg border transition-all ${
       active
-        ? "bg-purple-600 border-purple-600 text-white"
-        : "bg-white border-gray-300 text-gray-700 hover:border-purple-400 hover:text-purple-700"
+        ? "bg-blue-600 border-blue-600 text-white shadow-sm"
+        : "bg-white border-gray-300 text-gray-700 hover:border-blue-500 hover:text-blue-700"
     }`}
   >
     {children}
@@ -26,12 +26,18 @@ const SearchFilters = ({ filters, onFiltersChange }) => {
   const setOrden = (orden) => handleFilterChange("orden", orden);
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm p-5 border border-gray-200">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold text-gray-900">🔍 Filtros</h3>
-        {/* Estado visual del orden actual (opcional) */}
+    <div className="bg-white rounded-2xl shadow-md p-5 border border-gray-200 space-y-4">
+
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal className="w-4 h-4 text-blue-600" />
+          <h3 className="text-sm font-semibold text-gray-900">Filtros</h3>
+        </div>
+
         {filters?.orden ? (
-          <span className="text-xs px-2 py-1 rounded-full bg-gray-50 border border-gray-200 text-gray-600">
+          <span className="text-xs px-2 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 flex items-center gap-1">
+            <ArrowUpDown className="w-3 h-3" />
             {filters.orden === "precio-asc"
               ? "Precio ↑"
               : filters.orden === "precio-desc"
@@ -41,24 +47,25 @@ const SearchFilters = ({ filters, onFiltersChange }) => {
         ) : null}
       </div>
 
-      {/* Rango de precio + distancia: layout compacto */}
+      {/* Inputs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
         {/* Precio mínimo */}
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1">
             Precio mínimo
           </label>
+
           <div className="relative">
-            <span className="absolute inset-y-0 left-3 flex items-center text-gray-400 select-none">
-              $
-            </span>
+            <span className="absolute inset-y-0 left-3 flex items-center text-gray-400">$</span>
+
             <input
               type="number"
               inputMode="numeric"
               placeholder="200"
               value={filters?.precioMin ?? ""}
               onChange={(e) => handleFilterChange("precioMin", e.target.value)}
-              className="w-full pl-7 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              className="w-full pl-7 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
         </div>
@@ -68,26 +75,27 @@ const SearchFilters = ({ filters, onFiltersChange }) => {
           <label className="block text-xs font-medium text-gray-600 mb-1">
             Precio máximo
           </label>
+
           <div className="relative">
-            <span className="absolute inset-y-0 left-3 flex items-center text-gray-400 select-none">
-              $
-            </span>
+            <span className="absolute inset-y-0 left-3 flex items-center text-gray-400">$</span>
+
             <input
               type="number"
               inputMode="numeric"
               placeholder="300"
               value={filters?.precioMax ?? ""}
               onChange={(e) => handleFilterChange("precioMax", e.target.value)}
-              className="w-full pl-7 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              className="w-full pl-7 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
         </div>
 
-        {/* Distancia máxima */}
+        {/* Distancia */}
         <div className="sm:col-span-2">
           <label className="block text-xs font-medium text-gray-600 mb-1">
             Distancia máxima
           </label>
+
           <div className="relative">
             <input
               type="number"
@@ -96,20 +104,22 @@ const SearchFilters = ({ filters, onFiltersChange }) => {
               placeholder="20.0"
               value={filters?.distanciaMax ?? ""}
               onChange={(e) => handleFilterChange("distanciaMax", e.target.value)}
-              className="w-full pr-12 pl-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              className="w-full pr-12 pl-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
-            <span className="absolute inset-y-0 right-3 flex items-center text-gray-400 select-none text-sm">
+
+            <span className="absolute inset-y-0 right-3 flex items-center text-gray-400 text-sm">
               km
             </span>
           </div>
         </div>
       </div>
 
-      {/* Orden: segmented control (en lugar de select) */}
-      <div className="mt-4">
+      {/* Orden */}
+      <div>
         <label className="block text-xs font-medium text-gray-600 mb-2">
           Ordenar por
         </label>
+
         <div className="flex flex-wrap gap-2">
           <SegButton
             active={filters?.orden === "precio-asc"}
@@ -117,37 +127,39 @@ const SearchFilters = ({ filters, onFiltersChange }) => {
           >
             Precio ↑
           </SegButton>
+
           <SegButton
             active={filters?.orden === "precio-desc"}
             onClick={() => setOrden("precio-desc")}
           >
             Precio ↓
           </SegButton>
+
           <SegButton
             active={filters?.orden === "recientes"}
             onClick={() => setOrden("recientes")}
           >
             Más recientes
           </SegButton>
-          <SegButton
-            active={!filters?.orden}
-            onClick={() => setOrden("")}
-          >
+
+          <SegButton active={!filters?.orden} onClick={() => setOrden("")}>
             Ninguno
           </SegButton>
         </div>
       </div>
 
-      {/* Acciones */}
-      <div className="mt-5 flex gap-2">
+      {/* Buttons */}
+      <div className="flex gap-2 pt-2">
         <button
-          className="flex-1 bg-gradient-to-r from-purple-600 to-blue-500 text-white py-2.5 rounded-lg text-sm font-semibold hover:from-purple-700 hover:to-blue-600 transition-all"
+          className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center justify-center gap-1"
           onClick={() => onFiltersChange({ ...filters })}
         >
+          <Check className="w-4 h-4" />
           Aplicar
         </button>
+
         <button
-          className="px-4 py-2.5 rounded-lg border text-sm font-semibold hover:bg-gray-50"
+          className="px-4 py-2.5 rounded-lg border text-sm font-semibold hover:bg-gray-50 flex items-center gap-1"
           onClick={() =>
             onFiltersChange({
               precioMin: "",
@@ -157,6 +169,7 @@ const SearchFilters = ({ filters, onFiltersChange }) => {
             })
           }
         >
+          <Trash2 className="w-4 h-4 text-red-500" />
           Limpiar
         </button>
       </div>

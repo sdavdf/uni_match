@@ -1,9 +1,8 @@
-// src/components/alojamiento/AlojamientoDetailsModal.jsx
 import React, { useMemo, useState } from "react";
 import { useGetPerfilUsuarioQuery } from "../../store/usuario/usuariosApi";
 import { useGetAlojamientoByIdQuery } from "../../store/alojamiento/alojamientoApi";
+import { X, BedDouble, MapPin, Star, Home, DollarSign, User } from "lucide-react";
 
-// 🔗 Ajusta esto si tu backend cambia de puerto o contexto
 const API_BASE = "http://localhost:8084/api";
 
 // Utilidades
@@ -18,18 +17,16 @@ const asList = (v) => {
     .filter(Boolean);
 };
 
-// Construye la URL completa de la imagen
 const getImageUrl = (file) => {
   if (!file) return "/default-housing.jpg";
-  if (/^https?:\/\//i.test(file)) return file; // ya viene completa
+  if (/^https?:\/\//i.test(file)) return file;
   return `${API_BASE}/uploads/${file}`;
 };
 
-// Componente auxiliar para filas
 const Row = ({ label, children }) => (
   <div className="flex items-start justify-between py-1">
     <span className="text-gray-600">{label}</span>
-    <span className="text-gray-800 font-medium">{children ?? "—"}</span>
+    <span className="text-gray-900 font-semibold">{children ?? "—"}</span>
   </div>
 );
 
@@ -39,17 +36,16 @@ export default function AlojamientoDetailsModal({
   alojamiento,
   alojamientoId
 }) {
-  // Queries
+
   const { data: aloFull } = useGetAlojamientoByIdQuery(alojamientoId, {
     skip: !alojamientoId
   });
+
   const alo = aloFull || alojamiento || {};
 
-  // Estado para foto activa en la galería
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const fotos = Array.isArray(alo.fotos) ? alo.fotos : [];
 
-  // Obtener información del propietario
   const ownerId = useMemo(
     () => pick(alo.publicadorId, alo.propietarioId, alo.usuarioId),
     [alo]
@@ -59,7 +55,6 @@ export default function AlojamientoDetailsModal({
     skip: !ownerId
   });
 
-  // Datos mapeados
   const titulo = pick(alo.nombre, alo.titulo, "Alojamiento");
   const precio = pick(alo.precio, alo.precioMensual);
   const ubicacion = pick(alo.direccion, alo.ubicacion, alo.zona);
@@ -71,7 +66,6 @@ export default function AlojamientoDetailsModal({
   const servicios = asList(pick(alo.caracteristicas, alo.servicios, alo.amenities));
   const reglas = asList(alo.reglas);
 
-  // Información del propietario
   const ownerNombre =
     pick(
       alo.publicadorNombre,
@@ -86,34 +80,36 @@ export default function AlojamientoDetailsModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-5xl rounded-2xl shadow-lg">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto">
+      <div className="bg-white w-full max-w-5xl rounded-2xl shadow-xl border border-gray-200 animate-in fade-in duration-200">
+
         {/* Header */}
         <div className="px-6 py-4 border-b flex items-center justify-between">
-          <h3 className="text-xl font-semibold text-gray-900">{titulo}</h3>
+          <h3 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <Home className="w-6 h-6 text-blue-600" />
+            {titulo}
+          </h3>
+
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 text-lg"
+            className="p-2 rounded-full hover:bg-gray-200 text-gray-600 transition"
           >
-            ✕
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Contenido */}
         <div className="p-6 space-y-6">
-          {/* 🖼 Galería de fotos */}
+
+          {/* Gallery */}
           {fotos.length > 0 && (
             <div className="space-y-3">
-              {/* Imagen principal */}
-              <div className="w-full aspect-video rounded-xl overflow-hidden border border-gray-200 bg-gray-100">
+              <div className="w-full aspect-video rounded-xl overflow-hidden border">
                 <img
                   src={getImageUrl(fotos[activePhotoIndex])}
-                  alt={`${titulo} - foto ${activePhotoIndex + 1}`}
                   className="w-full h-full object-cover"
                 />
               </div>
 
-              {/* Thumbnails */}
               {fotos.length > 1 && (
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {fotos.map((foto, idx) => (
@@ -121,15 +117,14 @@ export default function AlojamientoDetailsModal({
                       key={idx}
                       type="button"
                       onClick={() => setActivePhotoIndex(idx)}
-                      className={`relative flex-shrink-0 w-20 h-16 rounded-lg overflow-hidden border ${
+                      className={`relative flex-shrink-0 w-24 h-16 rounded-lg overflow-hidden border transition ${
                         activePhotoIndex === idx
-                          ? "border-purple-500 ring-2 ring-purple-300"
-                          : "border-gray-200 hover:border-purple-300"
+                          ? "border-blue-500 ring-2 ring-blue-200"
+                          : "border-gray-200 hover:border-blue-300"
                       }`}
                     >
                       <img
                         src={getImageUrl(foto)}
-                        alt={`Miniatura ${idx + 1}`}
                         className="w-full h-full object-cover"
                       />
                     </button>
@@ -139,41 +134,53 @@ export default function AlojamientoDetailsModal({
             </div>
           )}
 
-          {/* Información básica y propietario */}
+          {/* Info grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Información del alojamiento */}
+
             <div className="border rounded-xl p-5">
-              <h4 className="font-semibold text-gray-900 mb-3">Información</h4>
-              <Row label="Precio:">
+              <h4 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                <BedDouble className="w-5 h-5 text-blue-600" />
+                Información
+              </h4>
+
+              <Row label="💲 Precio:">
                 {precio !== undefined ? `$${precio}` : "—"}
               </Row>
-              <Row label="Ubicación:">{ubicacion}</Row>
-              <Row label="Distancia:">
+
+              <Row label="📍 Ubicación:">{ubicacion}</Row>
+
+              <Row label="📏 Distancia:">
                 {distancia !== undefined ? `${distancia} km` : "—"}
               </Row>
-              <Row label="Habitaciones:">{habitaciones ?? "—"}</Row>
-              <Row label="Disponibilidad:">{disponibilidad ?? "—"}</Row>
-              <Row label="Calificación:">{calificacion ?? "—"}</Row>
+
+              <Row label="🛏 Habitaciones:">{habitaciones ?? "—"}</Row>
+              <Row label="📦 Disponibilidad:">{disponibilidad ?? "—"}</Row>
+
+              <Row label="⭐ Calificación:">{calificacion ?? "—"}</Row>
             </div>
 
-            {/* Información del propietario */}
             <div className="border rounded-xl p-5">
-              <h4 className="font-semibold text-gray-900 mb-3">Propietario</h4>
-              <Row label="Nombre:">{ownerNombre}</Row>
-              <Row label="Email:">{ownerEmail}</Row>
-              <Row label="Teléfono:">{ownerTelefono}</Row>
+              <h4 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                <User className="w-5 h-5 text-blue-600" />
+                Propietario
+              </h4>
+
+              <Row label="👤 Nombre:">{ownerNombre}</Row>
+              <Row label="✉️ Email:">{ownerEmail}</Row>
+              <Row label="📞 Teléfono:">{ownerTelefono}</Row>
             </div>
           </div>
 
-          {/* Servicios y reglas */}
+          {/* Lists */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Servicios */}
+
             <div className="border rounded-xl p-5">
               <h4 className="font-semibold text-gray-900 mb-3">Servicios</h4>
+
               {servicios.length ? (
                 <ul className="list-disc pl-5 space-y-1 text-gray-800">
-                  {servicios.map((servicio, index) => (
-                    <li key={index}>{servicio}</li>
+                  {servicios.map((servicio, i) => (
+                    <li key={i}>{servicio}</li>
                   ))}
                 </ul>
               ) : (
@@ -181,13 +188,13 @@ export default function AlojamientoDetailsModal({
               )}
             </div>
 
-            {/* Reglas */}
             <div className="border rounded-xl p-5">
               <h4 className="font-semibold text-gray-900 mb-3">Reglas</h4>
+
               {reglas.length ? (
                 <ul className="list-disc pl-5 space-y-1 text-gray-800">
-                  {reglas.map((regla, index) => (
-                    <li key={index}>{regla}</li>
+                  {reglas.map((regla, i) => (
+                    <li key={i}>{regla}</li>
                   ))}
                 </ul>
               ) : (
@@ -196,10 +203,9 @@ export default function AlojamientoDetailsModal({
             </div>
           </div>
 
-          {/* Descripción */}
           <div className="border rounded-xl p-5">
             <h4 className="font-semibold text-gray-900 mb-3">Descripción</h4>
-            <p className="text-gray-800">{descripcion}</p>
+            <p className="text-gray-800 leading-relaxed">{descripcion}</p>
           </div>
         </div>
       </div>

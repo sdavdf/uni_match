@@ -1,4 +1,3 @@
-// src/components/alojamiento/AlojamientoCard.jsx
 import React, { useEffect, useState, useCallback } from "react";
 import { useCrearSolicitudMutation } from "../../store/solicitud/solicitudesApi";
 import {
@@ -8,12 +7,21 @@ import {
 } from "../../store/favorito/favoritosApi";
 import AlojamientoDetailsModal from "./AlojamientoDetailsModal";
 
-const AlojamientoCard = ({
-  alojamiento,
-  isOwner = false,
-  onFavoritoChange,
-}) => {
-  // ---- Estado UI ----
+import {
+  Bed,
+  MapPin,
+  Star,
+  Heart,
+  HeartOff,
+  Eye,
+  Home,
+  User,
+  Trash2,
+  Pencil,
+  Send,
+} from "lucide-react";
+
+const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => {
   const [showDetails, setShowDetails] = useState(false);
   const [showSolicitar, setShowSolicitar] = useState(false);
   const [mensaje, setMensaje] = useState(
@@ -27,7 +35,7 @@ const AlojamientoCard = ({
     ? `http://localhost:8084/api/uploads/${alojamiento.fotos[0]}`
     : "/default-housing.jpg";
 
-  // ---- Favoritos ----
+  // Favoritos
   const { data: isFavServer, isFetching: favLoading } = useEsFavoritoQuery(
     alojamiento.id
   );
@@ -42,28 +50,18 @@ const AlojamientoCard = ({
   const toggleFavorito = useCallback(async () => {
     if (favLoading) return;
     const next = !isFav;
-    setIsFav(next); // optimista
+    setIsFav(next);
     try {
       if (next) await addFavorito(alojamiento.id).unwrap();
       else await removeFavorito(alojamiento.id).unwrap();
       onFavoritoChange?.(alojamiento.id, next);
-    } catch (e) {
-      setIsFav(!next); // revertir si falla
-      console.error("Favorito error:", e);
-      alert(
-        e?.data?.message || e?.data?.error || "No se pudo actualizar favoritos."
-      );
+    } catch {
+      setIsFav(!next);
+      alert("No se pudo actualizar favoritos.");
     }
-  }, [
-    isFav,
-    favLoading,
-    addFavorito,
-    removeFavorito,
-    alojamiento.id,
-    onFavoritoChange,
-  ]);
+  }, [isFav, favLoading, addFavorito, removeFavorito, alojamiento.id, onFavoritoChange]);
 
-  // ---- Solicitudes ----
+  // Solicitud
   const handleSolicitar = async () => {
     try {
       await crearSolicitud({
@@ -71,135 +69,118 @@ const AlojamientoCard = ({
         mensaje,
         ofertaPrecio: oferta ? Number(oferta) : null,
       }).unwrap();
-      alert("Solicitud enviada ✅");
+      alert("Solicitud enviada");
       setShowSolicitar(false);
-    } catch (e) {
-      console.error(e);
-      alert(
-        e?.data?.message || e?.data?.error || "No se pudo enviar la solicitud."
-      );
+    } catch {
+      alert("No se pudo enviar la solicitud.");
     }
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-300">
-      {/* Header con imagen */}
-      <div className="relative h-48 overflow-hidden select-none">
-        <img
-          src={portada}
-          alt={alojamiento.nombre}
-          className="w-full h-full object-cover"
-        />
+    <div className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden hover:shadow-xl transition-all duration-300">
+      {/* Imagen */}
+      <div className="relative h-52">
+        <img src={portada} alt={alojamiento.nombre} className="w-full h-full object-cover" />
 
         {/* Badges */}
-        <div className="absolute top-3 left-3 flex flex-col space-y-2">
+        <div className="absolute top-3 left-3 flex flex-col gap-2">
           {isOwner && (
-            <span className="bg-green-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
-              Tu publicación
+            <span className="bg-blue-600 text-white px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1">
+              <Home size={14} /> Tu publicación
             </span>
           )}
-          <span className="bg-blue-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
+
+          <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-semibold">
             {alojamiento.tipoAlojamientoPreferido || "Alojamiento"}
           </span>
+
           {alojamiento.distancia && (
-            <span className="bg-orange-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
+            <span className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-xs font-semibold">
               {alojamiento.distancia} km
             </span>
           )}
         </div>
 
-        {/* Botón Favorito */}
+        {/* Favorito */}
         {!isOwner && (
           <button
             type="button"
-            aria-label={isFav ? "Quitar de favoritos" : "Agregar a favoritos"}
-            className={`absolute top-3 right-3 w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg transition-all duration-200 hover:scale-110
-              ${isFav ? "text-red-500" : "text-gray-400"}`}
             onClick={toggleFavorito}
             disabled={favLoading}
-            title={isFav ? "Quitar de favoritos" : "Agregar a favoritos"}
+            className="absolute top-3 right-3 w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition"
           >
-            {isFav ? "❤️" : "🤍"}
-          </button>
+            {isFav ? <Heart className="text-red-500" /> : <HeartOff className="text-gray-400" />}
+        </button>
         )}
       </div>
 
-      {/* Contenido principal */}
+      {/* Contenido */}
       <div className="p-4">
-        <div className="flex items-baseline space-x-1 mb-2">
-          <span className="text-2xl font-bold text-gray-800">
-            ${alojamiento.precio}
-          </span>
-          <span className="text-gray-600 text-sm">/mes</span>
+        <div className="flex items-baseline gap-1 mb-2">
+          <span className="text-2xl font-bold text-gray-800">${alojamiento.precio}</span>
+          <span className="text-sm text-gray-500">/mes</span>
         </div>
 
-        <h3 className="text-lg font-semibold text-gray-800 mb-2 line-clamp-1">
-          {alojamiento.nombre}
-        </h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-1 line-clamp-1">{alojamiento.nombre}</h3>
 
-        <p className="text-gray-600 text-sm mb-4 line-clamp-2">
-          {alojamiento.descripcion}
-        </p>
+        <p className="text-gray-600 text-sm mb-4 line-clamp-2">{alojamiento.descripcion}</p>
 
-        <div className="flex space-x-4 mb-4 pb-4 border-b border-gray-200">
-          <div className="flex items-center space-x-1 text-gray-600 text-sm">
-            <span>🛏️</span>
-            <span>{alojamiento.habitaciones} hab.</span>
+        <div className="flex gap-4 mb-4 pb-3 border-b">
+          <div className="flex items-center gap-1 text-gray-600 text-sm">
+            <Bed size={16} /> {alojamiento.habitaciones} hab.
           </div>
-          <div className="flex items-center space-x-1 text-gray-600 text-sm">
-            <span>⭐</span>
-            <span>{alojamiento.calificacion || "Nuevo"}</span>
+          <div className="flex items-center gap-1 text-gray-600 text-sm">
+            <Star size={16} /> {alojamiento.calificacion || "Nuevo"}
           </div>
         </div>
 
-        <div className="flex items-center space-x-2 mb-4 text-gray-600 text-sm">
-          <span>📍</span>
+        <div className="flex items-center gap-2 text-gray-600 text-sm mb-4">
+          <MapPin size={16} />
           <span className="line-clamp-1">{alojamiento.direccion}</span>
         </div>
 
         {!isOwner && alojamiento.propietario && (
-          <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg mb-4">
-            <div className="w-8 h-8 bg-gradient-to-r from-purple-600 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-sm">
+          <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-xl mb-3">
+            <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
               {alojamiento.propietario.nombre?.charAt(0)?.toUpperCase()}
             </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold text-gray-800">
-                {alojamiento.propietario.nombre}
-              </span>
-              <span className="text-xs text-gray-600">⭐ 4.8</span>
+            <div>
+              <p className="text-sm font-semibold">{alojamiento.propietario.nombre}</p>
+              <p className="text-xs text-gray-600 flex items-center gap-1">
+                <Star size={14} /> 4.8
+              </p>
             </div>
           </div>
         )}
       </div>
 
-      {/* Footer con acciones */}
+      {/* Footer */}
       <div className="px-4 pb-4">
         {isOwner ? (
           <div className="flex justify-between items-center">
-            <div className="flex space-x-2">
-              <button className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors text-sm">
-                Editar
+            <div className="flex gap-2">
+              <button className="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg flex items-center gap-1">
+                <Pencil size={16} /> Editar
               </button>
-              <button className="px-4 py-2 bg-red-100 text-red-600 rounded-lg font-semibold hover:bg-red-200 transition-colors text-sm">
-                Eliminar
+              <button className="px-4 py-2 bg-red-100 text-red-600 rounded-lg flex items-center gap-1">
+                <Trash2 size={16} /> Eliminar
               </button>
             </div>
-            <div className="text-gray-500 text-sm flex items-center space-x-1">
-              <span>👁️</span>
-              <span>{alojamiento.vistas || 0}</span>
+            <div className="text-sm text-gray-500 flex items-center gap-1">
+              <Eye size={16} /> {alojamiento.vistas || 0}
             </div>
           </div>
         ) : (
-          <div className="flex space-x-2">
+          <div className="flex gap-2">
             <button
-              className="flex-1 bg-gradient-to-r from-purple-600 to-blue-500 text-white py-2 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-600 transition-all duration-300 text-center"
               onClick={() => setShowSolicitar(true)}
+              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg flex items-center justify-center gap-1"
             >
-              Solicitar
+              <Send size={16} /> Solicitar
             </button>
             <button
-              className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
-              onClick={() => setShowDetails(true)} // ← solo aquí se abre el modal
+              onClick={() => setShowDetails(true)}
+              className="px-4 py-2 border rounded-lg hover:bg-gray-50"
             >
               Contacto
             </button>
@@ -207,7 +188,7 @@ const AlojamientoCard = ({
         )}
       </div>
 
-      {/* Modal de detalles del alojamiento */}
+      {/* Detalles */}
       {showDetails && (
         <AlojamientoDetailsModal
           open={showDetails}
@@ -217,56 +198,41 @@ const AlojamientoCard = ({
         />
       )}
 
-      {/* Modal de solicitud */}
+      {/* Modal Solicitud */}
       {showSolicitar && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 max-w-md w-full">
-            <h3 className="text-xl font-semibold text-gray-800 mb-4">
-              Solicitar alojamiento
-            </h3>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-xl">
+            <h3 className="text-xl font-semibold mb-4">Enviar solicitud</h3>
 
-            <div className="space-y-4 mb-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Mensaje
-                </label>
-                <textarea
-                  rows={3}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  value={mensaje}
-                  onChange={(e) => setMensaje(e.target.value)}
-                />
-              </div>
+            <textarea
+              rows={3}
+              className="w-full border rounded-xl px-3 py-2 mb-3"
+              value={mensaje}
+              onChange={(e) => setMensaje(e.target.value)}
+            />
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Oferta (opcional)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  placeholder="Ej. 200.00"
-                  value={oferta}
-                  onChange={(e) => setOferta(e.target.value)}
-                />
-              </div>
-            </div>
+            <input
+              type="number"
+              placeholder="Oferta opcional"
+              className="w-full border rounded-xl px-3 py-2 mb-4"
+              value={oferta}
+              onChange={(e) => setOferta(e.target.value)}
+            />
 
             <div className="flex gap-2">
               <button
                 onClick={() => setShowSolicitar(false)}
-                className="flex-1 px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50"
+                className="flex-1 border rounded-xl py-2"
               >
                 Cancelar
               </button>
+
               <button
                 onClick={handleSolicitar}
                 disabled={sending}
-                className="flex-1 px-4 py-2 rounded-lg bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-70"
+                className="flex-1 bg-blue-600 text-white rounded-xl py-2 disabled:opacity-60"
               >
-                {sending ? "Enviando…" : "Enviar solicitud"}
+                {sending ? "Enviando..." : "Enviar"}
               </button>
             </div>
           </div>
