@@ -32,7 +32,7 @@ const CreatePublicationModal = ({ onClose }) => {
 
   const handleFiles = (files) => {
     const arr = Array.from(files || []).filter((f) =>
-      f.type.startsWith("image/")
+      f.type.startsWith("image/"),
     );
     if (!arr.length) return;
 
@@ -57,7 +57,7 @@ const CreatePublicationModal = ({ onClose }) => {
 
   useEffect(
     () => () => previewUrls.forEach((url) => URL.revokeObjectURL(url)),
-    [previewUrls]
+    [previewUrls],
   );
 
   const agregarFoto = () => {
@@ -145,7 +145,7 @@ const CreatePublicationModal = ({ onClose }) => {
       alert(
         error?.data?.message ||
           error?.message ||
-          "No se pudo crear el alojamiento"
+          "No se pudo crear el alojamiento",
       );
     }
   };
@@ -215,14 +215,42 @@ const CreatePublicationModal = ({ onClose }) => {
                 className="w-full border rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
 
-              <input
-                type="text"
+              <select
                 name="direccion"
                 value={formData.direccion}
                 onChange={handleChange}
-                placeholder="Dirección"
                 className="w-full border rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
+              >
+                <option value="">Selecciona una zona cercana a la UCE</option>
+
+                <option value="miraflores">
+                  Miraflores / Ciudadela Universitaria (🔸~ &lt; 0.5 km)
+                </option>
+
+                <option value="la_gasca">La Gasca (🔸~ 0.5 – 1 km)</option>
+
+                <option value="las_casas">Las Casas (🔸~ 0.8 – 1.2 km)</option>
+
+                <option value="santa_clara">
+                  Santa Clara / Plaza Santa Clara (🔸~ 0.5 – 1.0 km)
+                </option>
+
+                <option value="el_ejido">
+                  El Ejido / Parque El Ejido (🔸~ 1.5 – 2 km)
+                </option>
+
+                <option value="centro_historico">
+                  Centro Histórico / Centro Norte (🔸~ 1.2 – 2 km)
+                </option>
+
+                <option value="la_floresta">
+                  La Floresta (🔸~ 2.5 – 4 km)
+                </option>
+
+                <option value="itchimbia">
+                  Itchimbía / La Alameda (🔸~ 0.8 – 1.5 km · Fac. Medicina)
+                </option>
+              </select>
             </div>
 
             {/* IMAGENES */}

@@ -17,11 +17,21 @@ import {
   Eye,
   Check,
   X,
+  Wallet,
+  Flame,
+  GraduationCap,
+  BookOpen,
+  UserPlus,
+  FileText,
+  Star,
+  Store,
+  FolderOpen,
 } from "lucide-react";
 
 import {
   useGetAlojamientosQuery,
   useGetMisPublicacionesQuery,
+  useGetRecomendadosPorLugarQuery,
 } from "../store/alojamiento/alojamientoApi";
 
 import {
@@ -81,10 +91,26 @@ const Dashboard = () => {
   const { user, logout } = useAuth();
 
   const [filters, setFilters] = useState({
+    // Precio
     precioMin: "",
     precioMax: "",
+
+    // Distancia simple
     distanciaMax: "",
-    orden: "precio-asc",
+
+    // Ubicación (recomendaciones)
+    lat: -0.3127,
+    lon: -78.4389,
+    radio: 3,
+
+    // Orden
+    orden: "mas-visitado",
+    // opciones:
+    // 'precio-asc'
+    // 'precio-desc'
+    // 'recientes'
+    // 'mejores'
+    // 'mas-visitados'
   });
 
   const [activeTab, setActiveTab] = useState("marketplace");
@@ -137,11 +163,11 @@ const Dashboard = () => {
   const { data: recomendados = [], refetch: refetchReco } =
     useGetRecomendadosQuery(
       { userId: userIdForReco, topN: 12 },
-      { skip: !userIdForReco }
+      { skip: !userIdForReco },
     );
   const recomendadosNormalizados = recomendados.map((u) => ({
     ...u,
-    compatibilidad: Math.round((u.similitud ?? 0) * 100),
+    compatibilidad: ((u.similitud ?? 0) * 100).toFixed(1),
   }));
 
   console.log("RECOMENDADOS => ", recomendados);
@@ -199,11 +225,11 @@ const Dashboard = () => {
 
   const listaRecibidas = useMemo(
     () => filtrarPorEstado(recibidas),
-    [recibidas, estadoFiltro]
+    [recibidas, estadoFiltro],
   );
   const listaEnviadas = useMemo(
     () => filtrarPorEstado(enviadas),
-    [enviadas, estadoFiltro]
+    [enviadas, estadoFiltro],
   );
 
   const handleAceptar = async (solicitudId) => {
@@ -220,11 +246,82 @@ const Dashboard = () => {
     }
   };
 
+  const [lugar, setLugar] = useState("");
+
+  const { data: alojamientosPorLugar = [] } =
+    useGetRecomendadosPorLugarQuery(lugar);
+
+  const listaMarketplace = useMemo(() => {
+    const base =
+      lugar && lugar.trim() !== "" ? alojamientosPorLugar : alojamientos;
+
+    if (!Array.isArray(base)) return [];
+
+    let result = [...base];
+
+    // 💰 FILTRO PRECIO
+    if (filters.precioMin !== "") {
+      result = result.filter(
+        (a) => Number(a.precio) >= Number(filters.precioMin),
+      );
+    }
+
+    if (filters.precioMax !== "") {
+      result = result.filter(
+        (a) => Number(a.precio) <= Number(filters.precioMax),
+      );
+    }
+
+    if (filters.distanciaMax !== "") {
+      result = result.filter(
+        (a) =>
+          a?.distancia != null &&
+          Number(a.distancia) <= Number(filters.distanciaMax),
+      );
+    }
+
+    switch (filters.orden) {
+      case "precio-asc":
+        result.sort((a, b) => a.precio - b.precio);
+        break;
+
+      case "precio-desc":
+        console.log(alojamientos[0]);
+
+        result.sort((a, b) => b.precio - a.precio);
+        break;
+
+      case "recientes":
+        console.log(
+          result.map((a) => ({
+            id: a.id,
+            fecha: a.fechaCreacion,
+            parsed: new Date(a.fechaCreacion),
+          })),
+        );
+
+        result.sort(
+          (a, b) =>
+            new Date(b.fecha_publicacion) - new Date(a.fecha_publicacion),
+        );
+        break;
+
+      case "mas-visitado":
+        result.sort((a, b) => (b.visitas ?? 0) - (a.visitas ?? 0));
+        break;
+
+      default:
+        break;
+    }
+
+    return result;
+  }, [lugar, alojamientosPorLugar, alojamientos, filters]);
+
   const handleRechazar = async (solicitudId) => {
     const motivo =
       window.prompt(
         "Motivo del rechazo (opcional):",
-        "No disponible en esas fechas"
+        "No disponible en esas fechas",
       ) || "Rechazada por el propietario";
     try {
       await responderSolicitud({
@@ -238,6 +335,10 @@ const Dashboard = () => {
       alert("No se pudo rechazar la solicitud.");
     }
   };
+  useEffect(() => {
+    console.log("Lugar:", lugar);
+    console.log("Alojamientos por lugar:", alojamientosPorLugar);
+  }, [lugar, alojamientosPorLugar]);
 
   // Subpestaña del Marketplace
   const [activeSubTab, setActiveSubTab] = useState("explorar");
@@ -261,7 +362,7 @@ const Dashboard = () => {
             <div className="font-semibold text-gray-800">Solicitud #{s.id}</div>
             <span
               className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${pillForEstado(
-                s?.estado
+                s?.estado,
               )}`}
             >
               {s?.estado || "—"}
@@ -350,8 +451,9 @@ const Dashboard = () => {
     data: favData,
     isLoading: favLoading,
     error: favError,
-    refetch: refetchFav,
-  } = useGetMisFavoritosQuery(undefined, { skip: activeTab !== "perfil" });
+  } = useGetMisFavoritosQuery(undefined, {
+    skip: activeTab !== "perfil",
+  });
 
   const favoritos = Array.isArray(favData)
     ? favData
@@ -398,21 +500,23 @@ const Dashboard = () => {
                         setActiveTab(tab.key);
                         if (tab.key === "compañeros" && userIdForReco)
                           refetchReco();
-                        if (tab.key === "perfil") refetchFav();
                       }}
-                      className={`px-4 py-2 rounded-2xl font-semibold flex items-center gap-2 transition-all duration-200
+                      className={`
+          px-4 py-2 rounded-2xl font-semibold flex items-center gap-2
+          transition-colors duration-200   /* 🔥 antes: transition-all */
+          border                            /* 🔥 borde fijo siempre */
           ${
             isActive
-              ? "bg-indigo-600 text-white shadow-sm"
-              : "bg-white text-slate-700 border hover:bg-slate-50"
-          }`}
+              ? "bg-indigo-600 text-white border-indigo-600"
+              : "bg-white text-slate-700 hover:bg-slate-50 border-slate-200"
+          }
+        `}
                     >
                       <span className="flex items-center gap-2">
                         {tab.icon}
                         {tab.label}
                       </span>
 
-                      {/* Badge contador solicitudes */}
                       {tab.key === "solicitudes" && solicitudesCount > 0 && (
                         <span className="ml-1 inline-flex items-center justify-center text-xs font-bold bg-rose-600 text-white rounded-full min-w-[22px] h-5 px-1">
                           {solicitudesCount}
@@ -449,7 +553,7 @@ const Dashboard = () => {
               </button>
 
               <div className="flex items-center space-x-3">
-                <div className="w-9 h-9 bg-gray-800 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm ring-2 ring-white">
+                <div className="w-9 h-9 bg-purple-100 text-purple-700 rounded-full flex items-center justify-center font-bold text-sm shadow-sm ring-2 ring-white">
                   {miPerfil?.nombre?.charAt(0) ||
                     user?.nombre?.charAt(0)?.toUpperCase()}
                 </div>
@@ -478,16 +582,15 @@ const Dashboard = () => {
                 onClick={() => {
                   setActiveTab(k);
                   if (k === "compañeros" && userIdForReco) refetchReco();
-                  if (k === "perfil") refetchFav();
                 }}
               >
                 {k === "marketplace"
                   ? "🏠 Marketplace"
                   : k === "compañeros"
-                  ? "🤝 Compañeros"
-                  : k === "solicitudes"
-                  ? "📨 Solicitudes"
-                  : "👤 Perfil"}
+                    ? "🤝 Compañeros"
+                    : k === "solicitudes"
+                      ? "📨 Solicitudes"
+                      : "👤 Perfil"}
               </button>
             ))}
           </div>
@@ -501,50 +604,73 @@ const Dashboard = () => {
           <aside className="lg:col-span-1">
             <div className="sticky top-24 space-y-6">
               {/* Perfil compacto */}
-              <section className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+              <section className="bg-white rounded-2xl border border-indigo-100 shadow-sm overflow-hidden">
                 <div className="p-6">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-r from-purple-600 to-blue-500 flex items-center justify-center text-white font-bold text-lg shadow">
+                  {/* HEADER PERFIL */}
+                  <div className="flex items-center gap-3 mb-5">
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-r from-indigo-600 to-blue-500 flex items-center justify-center text-white font-bold text-lg shadow">
                       {(
                         miPerfil?.nombre?.charAt(0) ||
                         user?.nombre?.charAt(0) ||
                         "U"
                       ).toUpperCase()}
                     </div>
+
                     <div className="min-w-0">
-                      <h3 className="text-base font-semibold text-gray-900 truncate">
+                      <h3 className="text-base font-semibold text-gray-900 truncate flex items-center gap-1.5">
+                        <Star size={14} className="text-yellow-500" />
                         {miPerfil?.nombre || user?.nombre || "Usuario"}
                       </h3>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="px-2 py-0.5 text-xs rounded-full bg-purple-50 text-purple-700 border border-purple-100">
+
+                      <div className="flex items-center gap-2 mt-1">
+                        {/* Carrera */}
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          <GraduationCap size={12} />
                           {miPerfil?.carrera || "Estudiante"}
                         </span>
-                        {miPerfil?.semestre ? (
-                          <span className="px-2 py-0.5 text-xs rounded-full bg-gray-50 text-gray-700 border border-gray-200">
+
+                        {/* Semestre */}
+                        {miPerfil?.semestre && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                            <BookOpen size={12} />
                             Sem. {miPerfil.semestre}
                           </span>
-                        ) : null}
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  {/* Métricas */}
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="rounded-xl border border-gray-100 p-3 text-center">
-                      <div className="text-xs text-gray-500">Seguidores</div>
-                      <div className="mt-1 text-sm font-semibold text-purple-700">
+                  {/* MÉTRICAS */}
+                  <div className="grid grid-cols-3 gap-3">
+                    {/* Seguidores */}
+                    <div className="rounded-xl border border-indigo-100 p-3 text-center bg-indigo-50/30">
+                      <div className="flex justify-center items-center gap-1 text-xs text-gray-600">
+                        <Users size={12} className="text-indigo-600" />
+                        Seguidores
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-indigo-700">
                         {estadisticas?.seguidores ?? 0}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-gray-100 p-3 text-center">
-                      <div className="text-xs text-gray-500">Siguiendo</div>
-                      <div className="mt-1 text-sm font-semibold text-gray-900">
+
+                    {/* Siguiendo */}
+                    <div className="rounded-xl border border-blue-100 p-3 text-center bg-blue-50/30">
+                      <div className="flex justify-center items-center gap-1 text-xs text-gray-600">
+                        <UserPlus size={12} className="text-blue-600" />
+                        Siguiendo
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-blue-700">
                         {estadisticas?.siguiendo ?? 0}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-gray-100 p-3 text-center">
-                      <div className="text-xs text-gray-500">Publicaciones</div>
-                      <div className="mt-1 text-sm font-semibold text-gray-900">
+
+                    {/* Publicaciones */}
+                    <div className="rounded-xl border border-purple-100 p-3 text-center bg-purple-50/30">
+                      <div className="flex justify-center items-center gap-1 text-xs text-gray-600">
+                        <FileText size={12} className="text-purple-600" />
+                        Publicaciones
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-purple-700">
                         {misPublicaciones?.length ?? 0}
                       </div>
                     </div>
@@ -573,53 +699,6 @@ const Dashboard = () => {
               </section>
 
               {/* Acciones rápidas */}
-              <section className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                <div className="p-6">
-                  <h3 className="text-sm font-semibold text-gray-900 mb-4">
-                    Acciones rápidas
-                  </h3>
-
-                  <div className="space-y-3">
-                    <button
-                      onClick={() => setShowPreferenciasModal(true)}
-                      className="w-full group rounded-xl border-2 border-gray-200 hover:border-purple-500 transition-colors px-4 py-3 text-left"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-gray-50 group-hover:bg-purple-50 flex items-center justify-center">
-                          <span className="text-base">⚙️</span>
-                        </div>
-                        <div>
-                          <div className="text-sm font-semibold text-gray-800 group-hover:text-purple-700">
-                            Preferencias
-                          </div>
-                          <div className="text-xs text-gray-500">
-                            Presupuesto, tipo, reglas…
-                          </div>
-                        </div>
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={() => setShowInteresesModal(true)}
-                      className="w-full group rounded-xl border-2 border-gray-200 hover:border-purple-500 transition-colors px-4 py-3 text-left"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-gray-50 group-hover:bg-purple-50 flex items-center justify-center">
-                          <span className="text-base">🎭</span>
-                        </div>
-                        <div>
-                          <div className="text-sm font-semibold text-gray-800 group-hover:text-purple-700">
-                            Intereses
-                          </div>
-                          <div className="text-xs text-gray-500">
-                            Hábitos, compatibilidad…
-                          </div>
-                        </div>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              </section>
             </div>
           </aside>
 
@@ -627,39 +706,78 @@ const Dashboard = () => {
           <main className="lg:col-span-3">
             {/* MARKETPLACE */}
             {activeTab === "marketplace" && (
-              <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-                {/* Encabezado con subtabs */}
+              <div className="bg-white rounded-2xl shadow-sm p-6 border border-indigo-200">
+                {/* Encabezado */}
                 <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
-                  <h2 className="text-2xl font-bold text-gray-800">
-                    🏠 Marketplace
+                  <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                    <Store size={22} className="text-indigo-600" />
+                    Marketplace
                   </h2>
 
                   {/* Subpestañas */}
-                  <div className="flex gap-2 bg-gray-100 rounded-lg p-1">
+                  <div className="flex gap-2 bg-indigo-50 rounded-2xl p-1">
                     {[
-                      { key: "explorar", label: "Explorar" },
-                      { key: "mias", label: "Mis Publicaciones" },
+                      {
+                        key: "explorar",
+                        label: "Explorar",
+                        icon: <Search size={16} />,
+                      },
+                      {
+                        key: "mias",
+                        label: "Mis publicaciones",
+                        icon: <FolderOpen size={16} />,
+                      },
                     ].map((tab) => (
                       <button
                         key={tab.key}
                         onClick={() => setActiveSubTab(tab.key)}
-                        className={`px-4 py-2 rounded-md text-sm font-semibold transition-all duration-200 ${
-                          activeSubTab === tab.key
-                            ? "bg-white shadow-sm text-purple-700"
-                            : "text-gray-600 hover:text-purple-600"
-                        }`}
+                        className={`px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all duration-200
+              ${
+                activeSubTab === tab.key
+                  ? "bg-white shadow-sm text-indigo-700"
+                  : "text-indigo-600 hover:text-indigo-700"
+              }`}
                       >
+                        {tab.icon}
                         {tab.label}
                       </button>
                     ))}
                   </div>
                 </div>
 
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Buscar por zona
+                  </label>
+
+                  <p className="text-xs text-gray-500 mb-2">
+                    Selecciona una zona de interés y se mostrarán los
+                    alojamientos recomendados ordenados según el número de vistas.
+                  </p>
+
+                  <select
+                    value={lugar}
+                    onChange={(e) => setLugar(e.target.value)}
+                    className="w-full px-4 py-2 rounded-lg border text-sm"
+                  >
+                    <option value="">Todas las zonas</option>
+                    <option value="Rumiñahui">
+                      Miraflores / Ciudadela Universitaria (🔸&lt; 0.5 km)
+                    </option>
+                    <option value="Sangolquí">Sangolquí</option>
+                    <option value="Valle de los Chillos">
+                      Valle de los Chillos
+                    </option>
+                    <option value="San Rafael">San Rafael</option>
+                    <option value="Av. Ilaló">Av. Ilaló</option>
+                  </select>
+                </div>
+
                 {/* Contenido dinámico */}
                 {activeSubTab === "explorar" ? (
                   isLoading ? (
                     <div className="text-center py-12">
-                      <div className="w-12 h-12 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                      <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
                       <p className="text-gray-600">Buscando alojamientos...</p>
                     </div>
                   ) : error ? (
@@ -670,7 +788,7 @@ const Dashboard = () => {
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                      {alojamientos?.map((a) => (
+                      {listaMarketplace?.map((a) => (
                         <AlojamientoCard
                           key={a.id}
                           alojamiento={a}
@@ -680,11 +798,10 @@ const Dashboard = () => {
                     </div>
                   )
                 ) : (
-                  // Sección Mis publicaciones
                   <div>
                     {misPublicacionesLoading ? (
                       <div className="text-center py-12">
-                        <div className="w-12 h-12 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                        <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
                         <p className="text-gray-600">
                           Cargando tus publicaciones...
                         </p>
@@ -719,8 +836,9 @@ const Dashboard = () => {
             {activeTab === "compañeros" && (
               <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-2xl font-bold text-gray-800">
-                    🤝 Compañeros
+                  <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                    <Users className="w-6 h-6" />
+                    Compañeros
                   </h2>
                   <p className="text-gray-600">
                     Busca por nombre o revisa tus recomendados por
@@ -731,28 +849,36 @@ const Dashboard = () => {
                 {searchTerm?.trim() ? (
                   <>
                     <h3 className="text-lg font-semibold text-gray-800 mb-4">
-                      Resultados para “{searchTerm}”
+                      Resultados para "{searchTerm}"
                     </h3>
 
                     {buscLoading || buscFetching ? (
                       <p className="text-gray-600">Buscando…</p>
                     ) : usuariosBuscados?.length ? (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {usuariosBuscados.map((u) => (
-                          <div key={u.id}>
-                            <RecommendationBadges
-                              reasons={[
-                                { icon: "🔥", label: "Alta compatibilidad" },
-                                { icon: "🧩", label: "Intereses similares" },
-                                { icon: "💰", label: "Presupuesto cercano" },
-                              ]}
-                            />
-                            <UserProfileCard
-                              user={u}
-                              onUserClick={handleUserClick}
-                            />
-                          </div>
-                        ))}
+                      <div className="max-w-7xl mx-auto">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg-grid-cols-3 gap-6">
+                          {usuariosBuscados.map((u) => (
+                            <div key={u.id} className="flex flex-col">
+                              <div className="mb-2">
+                                <RecommendationBadges
+                                  reasons={[
+                                    {
+                                      icon: "🔥",
+                                      label: "Alta compatibilidad",
+                                    },
+                                  ]}
+                                />
+                              </div>
+
+                              <div className="flex-1">
+                                <UserProfileCard
+                                  user={u}
+                                  onUserClick={handleUserClick}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     ) : (
                       <p className="text-gray-600">
@@ -762,30 +888,15 @@ const Dashboard = () => {
                   </>
                 ) : (
                   <>
-                    <h3 className="text-lg font-semibold text-gray-800 mb-6">
+                    <h3 className="text-lg font-semibold text-gray-800 mb-6 flex items-center gap-2">
+                      <Flame className="w-5 h-5" />
                       Personas recomendadas para ti
                     </h3>
 
                     <RecommendationSection
-                      icon="🔥"
+                      icon={<Flame className="w-6 h-6 text-red-500" />}
                       title="Alta compatibilidad"
                       subtitle="Usuarios con mayor afinidad general contigo"
-                      users={recomendadosNormalizados}
-                      onUserClick={handleUserClick}
-                    />
-
-                    <RecommendationSection
-                      icon="🧩"
-                      title="Intereses similares"
-                      subtitle="Coincidencias en hobbies, música y estilo de vida"
-                      users={recomendadosNormalizados}
-                      onUserClick={handleUserClick}
-                    />
-
-                    <RecommendationSection
-                      icon="💰"
-                      title="Presupuesto cercano"
-                      subtitle="Personas con un rango económico similar"
                       users={recomendadosNormalizados}
                       onUserClick={handleUserClick}
                     />
@@ -924,7 +1035,7 @@ const Dashboard = () => {
                           <span className="font-semibold text-gray-800">
                             {miPerfil?.fechaRegistro
                               ? new Date(
-                                  miPerfil.fechaRegistro
+                                  miPerfil.fechaRegistro,
                                 ).toLocaleDateString()
                               : "—"}
                           </span>
@@ -995,8 +1106,8 @@ const Dashboard = () => {
                                 {preferencias.compartirHabitacion === true
                                   ? "Sí"
                                   : preferencias.compartirHabitacion === false
-                                  ? "No"
-                                  : "No especificado"}
+                                    ? "No"
+                                    : "No especificado"}
                               </span>
                             </div>
                             <div className="flex justify-between">
@@ -1005,8 +1116,8 @@ const Dashboard = () => {
                                 {preferencias.fumador === true
                                   ? "Sí acepta"
                                   : preferencias.fumador === false
-                                  ? "Prefiere no fumadores"
-                                  : "No especificado"}
+                                    ? "Prefiere no fumadores"
+                                    : "No especificado"}
                               </span>
                             </div>
                             <div className="flex justify-between">
@@ -1015,8 +1126,8 @@ const Dashboard = () => {
                                 {preferencias.mascotasPermitidas === true
                                   ? "Permitidas"
                                   : preferencias.mascotasPermitidas === false
-                                  ? "No permitidas"
-                                  : "No especificado"}
+                                    ? "No permitidas"
+                                    : "No especificado"}
                               </span>
                             </div>
                             <div className="flex justify-between">
@@ -1074,8 +1185,8 @@ const Dashboard = () => {
                                 {intereses.fiestas === true
                                   ? "Le gustan las fiestas"
                                   : intereses.fiestas === false
-                                  ? "Prefiere ambientes tranquilos"
-                                  : "No especificado"}
+                                    ? "Prefiere ambientes tranquilos"
+                                    : "No especificado"}
                               </span>
                             </div>
                             <div className="flex justify-between">
@@ -1084,9 +1195,6 @@ const Dashboard = () => {
                                 {intereses.horarioEstudio || "No especificado"}
                               </span>
                             </div>
-
-                            {/* música / deportes / hobbies en chips */}
-                            {/* ... (tu bloque actual está bien, solo revisa textos) */}
                           </div>
                         ) : (
                           <p className="text-gray-500 text-sm">
@@ -1102,117 +1210,106 @@ const Dashboard = () => {
                       </div>
                     </div>
 
-                    {/* Favoritos + seguidores/siguiendo (como ya lo tienes) */}
-                    {/* ... */}
+                    {/* Favoritos */}
+                    <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 mb-8">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-lg font-semibold text-gray-800">
+                          Alojamientos favoritos
+                        </h3>
+                      </div>
+
+                      {favLoading ? (
+                        <p className="text-gray-600">Cargando favoritos…</p>
+                      ) : favError ? (
+                        <p className="text-red-600">
+                          No se pudieron cargar tus favoritos.
+                        </p>
+                      ) : (Array.isArray(favoritos) ? favoritos : []).length ===
+                        0 ? (
+                        <p className="text-gray-600">
+                          Aún no has agregado alojamientos a favoritos.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                          {(favoritos || [])
+                            .map((f) => (f?.alojamiento ? f.alojamiento : f))
+                            .map((a) => (
+                              <AlojamientoCard
+                                key={a.id}
+                                alojamiento={a}
+                                isOwner={false}
+                              />
+                            ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Seguidores / Siguiendo */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="bg-white border border-gray-200 rounded-xl p-5">
+                        <h3 className="font-semibold text-gray-800 mb-4">
+                          Seguidores ({seguidores?.length ?? 0})
+                        </h3>
+                        {seguidores?.length ? (
+                          <ul className="space-y-3">
+                            {seguidores.map((u) => (
+                              <li
+                                key={u.id}
+                                className="flex items-center justify-between"
+                              >
+                                <button
+                                  onClick={() => setSelectedUser(u)}
+                                  className="text-gray-800 font-medium hover:text-purple-700"
+                                >
+                                  {u.nombre}
+                                </button>
+                                <span className="text-xs text-gray-500">
+                                  {u.carrera ? `${u.carrera}` : ""}
+                                  {u.semestre ? ` • Sem ${u.semestre}` : ""}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-gray-600 text-sm">
+                            Aún no tienes seguidores.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="bg-white border border-gray-200 rounded-xl p-5">
+                        <h3 className="font-semibold text-gray-800 mb-4">
+                          Siguiendo ({siguiendo?.length ?? 0})
+                        </h3>
+                        {siguiendo?.length ? (
+                          <ul className="space-y-3">
+                            {siguiendo.map((u) => (
+                              <li
+                                key={u.id}
+                                className="flex items-center justify-between"
+                              >
+                                <button
+                                  onClick={() => setSelectedUser(u)}
+                                  className="text-gray-800 font-medium hover:text-purple-700"
+                                >
+                                  {u.nombre}
+                                </button>
+                                <span className="text-xs text-gray-500">
+                                  {u.carrera ? `${u.carrera}` : ""}
+                                  {u.semestre ? ` • Sem ${u.semestre}` : ""}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-gray-600 text-sm">
+                            No sigues a nadie todavía.
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </>
                 )}
-
-                {/* Alojamientos favoritos */}
-                <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 mb-8">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-semibold text-gray-800">
-                      Alojamientos favoritos
-                    </h3>
-                    <button
-                      onClick={() => refetchFav()}
-                      className="text-sm text-purple-600 hover:text-purple-700 font-medium"
-                    >
-                      Refrescar
-                    </button>
-                  </div>
-
-                  {favLoading ? (
-                    <p className="text-gray-600">Cargando favoritos…</p>
-                  ) : favError ? (
-                    <p className="text-red-600">
-                      No se pudieron cargar tus favoritos.
-                    </p>
-                  ) : (Array.isArray(favoritos) ? favoritos : []).length ===
-                    0 ? (
-                    <p className="text-gray-600">
-                      Aún no has agregado alojamientos a favoritos.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                      {(favoritos || [])
-                        // 🔧 Normaliza por si el backend devuelve { alojamiento: {...}, ... }
-                        .map((f) => (f?.alojamiento ? f.alojamiento : f))
-                        .map((a) => (
-                          <AlojamientoCard
-                            key={a.id}
-                            alojamiento={a}
-                            isOwner={false}
-                            onFavoritoChange={() => refetchFav()}
-                          />
-                        ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Seguidores / Siguiendo */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="bg-white border border-gray-200 rounded-xl p-5">
-                    <h3 className="font-semibold text-gray-800 mb-4">
-                      Seguidores ({seguidores?.length ?? 0})
-                    </h3>
-                    {seguidores?.length ? (
-                      <ul className="space-y-3">
-                        {seguidores.map((u) => (
-                          <li
-                            key={u.id}
-                            className="flex items-center justify-between"
-                          >
-                            <button
-                              onClick={() => setSelectedUser(u)}
-                              className="text-gray-800 font-medium hover:text-purple-700"
-                            >
-                              {u.nombre}
-                            </button>
-                            <span className="text-xs text-gray-500">
-                              {u.carrera ? `${u.carrera}` : ""}
-                              {u.semestre ? ` • Sem ${u.semestre}` : ""}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-gray-600 text-sm">
-                        Aún no tienes seguidores.
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="bg-white border border-gray-200 rounded-xl p-5">
-                    <h3 className="font-semibold text-gray-800 mb-4">
-                      Siguiendo ({siguiendo?.length ?? 0})
-                    </h3>
-                    {siguiendo?.length ? (
-                      <ul className="space-y-3">
-                        {siguiendo.map((u) => (
-                          <li
-                            key={u.id}
-                            className="flex items-center justify-between"
-                          >
-                            <button
-                              onClick={() => setSelectedUser(u)}
-                              className="text-gray-800 font-medium hover:text-purple-700"
-                            >
-                              {u.nombre}
-                            </button>
-                            <span className="text-xs text-gray-500">
-                              {u.carrera ? `${u.carrera}` : ""}
-                              {u.semestre ? ` • Sem ${u.semestre}` : ""}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-gray-600 text-sm">
-                        No sigues a nadie todavía.
-                      </p>
-                    )}
-                  </div>
-                </div>
               </div>
             )}
           </main>
