@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { useRegisterMutation } from "../../store/authApi";
 import { useNavigate } from "react-router-dom";
+import { ToastContainer, toast } from "react-toastify";
+
 import { FiUser, FiMail, FiPhone, FiEye, FiEyeOff, FiLock } from "react-icons/fi";
 
 const RegisterForm = () => {
@@ -24,7 +26,15 @@ const RegisterForm = () => {
     try {
       const response = await register(formData).unwrap();
       if (response.id && response.email) {
-        navigate("/login", { replace: true });
+        toast.success("¡Registro exitoso! Por favor inicia sesión.", {
+          position: "top-right",
+          autoClose: 2000,
+          hideProgressBar: false,
+          closeOnClick: true,
+          pauseOnHover: true,
+          draggable: true,
+        });
+        setTimeout(() => navigate("/login", { replace: true }), 2000);
       }
     } catch (err) {
       console.error("Error en registro:", err);
@@ -155,6 +165,8 @@ const RegisterForm = () => {
           </p>
         </div>
       </div>
+          {/* Toast container */}
+      <ToastContainer />
     </div>
   );
 };

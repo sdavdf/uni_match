@@ -752,7 +752,8 @@ const Dashboard = () => {
 
                   <p className="text-xs text-gray-500 mb-2">
                     Selecciona una zona de interés y se mostrarán los
-                    alojamientos recomendados ordenados según el número de vistas.
+                    alojamientos recomendados ordenados según el número de
+                    vistas.
                   </p>
 
                   <select
@@ -761,15 +762,37 @@ const Dashboard = () => {
                     className="w-full px-4 py-2 rounded-lg border text-sm"
                   >
                     <option value="">Todas las zonas</option>
-                    <option value="Rumiñahui">
-                      Miraflores / Ciudadela Universitaria (🔸&lt; 0.5 km)
+
+                    <option value="Miraflores / Ciudadela Universitaria">
+                      Miraflores / Ciudadela Universitaria (🔸 &lt; 0.5 km)
                     </option>
-                    <option value="Sangolquí">Sangolquí</option>
-                    <option value="Valle de los Chillos">
-                      Valle de los Chillos
+
+                    <option value="La Gasca">La Gasca (🔸 0.5 – 1 km)</option>
+
+                    <option value="Las Casas">
+                      Las Casas (🔸 0.8 – 1.2 km)
                     </option>
-                    <option value="San Rafael">San Rafael</option>
-                    <option value="Av. Ilaló">Av. Ilaló</option>
+
+                    <option value="Santa Clara / Plaza Santa Clara">
+                      Santa Clara / Plaza Santa Clara (🔸 0.5 – 1.0 km)
+                    </option>
+
+                    <option value="El Ejido / Parque El Ejido">
+                      El Ejido / Parque El Ejido (🔸 1.5 – 2 km)
+                    </option>
+
+                    <option value="Centro Histórico / Centro Norte">
+                      Centro Histórico / Centro Norte (🔸 1.2 – 2 km)
+                    </option>
+
+                    <option value="La Floresta">
+                      La Floresta (🔸 2.5 – 4 km)
+                    </option>
+
+                    <option value="Itchimbía / La Alameda">
+                      Itchimbía / La Alameda (🔸 0.8 – 1.5 km de la Facultad de
+                      Medicina)
+                    </option>
                   </select>
                 </div>
 

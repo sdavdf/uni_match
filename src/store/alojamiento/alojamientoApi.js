@@ -6,6 +6,7 @@ export const alojamientoApi = createApi({
     baseUrl: "http://localhost:8084/api/",
     prepareHeaders: (headers, { getState }) => {
       const token = getState().auth?.token;
+      console.log("Token en prepareHeaders:", token); 
       if (token) {
         headers.set("Authorization", `Bearer ${token}`);
       }
