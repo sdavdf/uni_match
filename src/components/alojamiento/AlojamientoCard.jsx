@@ -52,7 +52,7 @@ const AlojamientoCard = ({ alojamiento, isOwner = false, onFavoritoChange }) => 
 
   const portada = alojamiento.fotos?.[0]
     ? `http://localhost:8084/api/uploads/${alojamiento.fotos[0]}`
-    : "/default-housing.jpg";
+    : "https://i0.wp.com/www.homohominisacrares.net/wp-content/uploads/2019/01/habitaciones-para-estudiantes.jpg?resize=800%2C445&ssl=1";
 
   /* ================= FAVORITOS ================= */
   const { data: isFavServer, isFetching: favLoading } =

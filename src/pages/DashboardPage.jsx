@@ -152,6 +152,12 @@ const Dashboard = () => {
   const { data: seguidores } = useGetSeguidoresQuery(myId, { skip: !myId });
   const { data: siguiendo } = useGetSiguiendoQuery(myId, { skip: !myId });
 
+  const u = useMemo(() => ({ ...user, ...miPerfil }), [user, miPerfil]);
+  
+
+  const seguidoresCount = seguidores?.length ?? u.totalSeguidores ?? 0;
+  const siguiendoCount = siguiendo?.length ?? u.totalSiguiendo ?? 0;
+
   const {
     data: usuariosBuscados,
     isLoading: buscLoading,
@@ -649,7 +655,7 @@ const Dashboard = () => {
                         Seguidores
                       </div>
                       <div className="mt-1 text-sm font-semibold text-indigo-700">
-                        {estadisticas?.seguidores ?? 0}
+                        {seguidoresCount}
                       </div>
                     </div>
 
@@ -660,7 +666,7 @@ const Dashboard = () => {
                         Siguiendo
                       </div>
                       <div className="mt-1 text-sm font-semibold text-blue-700">
-                        {estadisticas?.siguiendo ?? 0}
+                        {siguiendoCount}
                       </div>
                     </div>
 

@@ -17,9 +17,7 @@ import {
   Heart
 } from 'lucide-react';
 
-// =========================
-// NUEVO: razones compatibilidad
-// =========================
+
 function buildCompatMessages(a, b) {
   if (!a || !b) return [];
 
@@ -64,8 +62,7 @@ const getInitials = (name = '') => {
 
 const UserProfileModal = ({ user = {}, onClose }) => {
 
-  // 🔹 Usuario logueado (stalyn)
-  // 👉 aquí luego puedes reemplazarlo por auth real
+ 
   const usuarioActual = {
     nombre: "Stalyn",
     personalidad: user?.personalidadActual,
