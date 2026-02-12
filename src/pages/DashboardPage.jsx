@@ -326,7 +326,7 @@ const Dashboard = () => {
   const handleRechazar = async (solicitudId) => {
     const motivo =
       window.prompt(
-        "Motivo del rechazo (opcional):",
+        "Motivo:",
         "No disponible en esas fechas",
       ) || "Rechazada por el propietario";
     try {
@@ -1104,12 +1104,7 @@ const Dashboard = () => {
                           <h3 className="font-semibold text-gray-800 flex items-center gap-2">
                             <span className="text-lg">⚙️</span> Mis Preferencias
                           </h3>
-                          <button
-                            onClick={() => setShowPreferenciasModal(true)}
-                            className="text-purple-600 hover:text-purple-700 text-xs font-semibold"
-                          >
-                            Editar
-                          </button>
+                        
                         </div>
 
                         {preferencias ? (
@@ -1186,12 +1181,8 @@ const Dashboard = () => {
                           <h3 className="font-semibold text-gray-800 flex items-center gap-2">
                             <span className="text-lg">🎭</span> Mis Intereses
                           </h3>
-                          <button
-                            onClick={() => setShowInteresesModal(true)}
-                            className="text-purple-600 hover:text-purple-700 text-xs font-semibold"
-                          >
-                            Editar
-                          </button>
+                         
+                            
                         </div>
 
                         {intereses ? (
